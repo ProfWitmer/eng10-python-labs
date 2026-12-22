@@ -1,0 +1,2761 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering 10: Python Animated Lab · Spring 2027</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            blueprint: {
+              bg: '#0b1120',
+              panel: '#111827',
+              card: '#162033',
+              border: '#1e293b',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Blueprint Grid Background */
+    body {
+      background-color: #0b1120;
+      color: #e2e8f0;
+      font-family: 'Inter', sans-serif;
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.04) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.04) 1px, transparent 1px);
+      background-size: 32px 32px;
+      overflow-x: hidden;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: #0b1120; }
+    ::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: #334155; }
+
+    /* Code line highlight */
+    .code-line {
+      transition: background-color 0.2s ease, border-color 0.2s ease;
+      border-left: 3px solid transparent;
+    }
+    .code-line.active {
+      background-color: rgba(56, 189, 248, 0.14);
+      border-left-color: #38bdf8;
+    }
+    .code-line.error-line {
+      background-color: rgba(244, 63, 94, 0.18);
+      border-left-color: #f43f5e;
+    }
+
+    /* Custom Range Slider */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      background: #1e293b;
+      height: 6px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 16px;
+      height: 16px;
+      border-radius: 50%;
+      background: #38bdf8;
+      cursor: pointer;
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.6);
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.18);
+    }
+
+    /* Animations */
+    @keyframes pulseGlow {
+      0%, 100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.4); }
+      50% { box-shadow: 0 0 18px 4px rgba(56, 189, 248, 0.25); }
+    }
+    .glow-cyan { animation: pulseGlow 2.2s infinite; }
+
+    @keyframes shakeError {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake { animation: shakeError 0.4s ease; }
+
+    canvas {
+      display: block;
+      width: 100%;
+      border-radius: 0.75rem;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Mobile Header -->
+  <header class="lg:hidden sticky top-0 z-40 bg-[#0b1120]/95 backdrop-blur border-b border-slate-800 px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-3">
+      <button id="mobileMenuBtn" class="p-2 rounded-lg bg-slate-800/80 text-sky-400 hover:bg-slate-700 transition" aria-label="Toggle Menu">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16" />
+        </svg>
+      </button>
+      <div>
+        <div class="text-sm font-bold text-white tracking-tight">ENG 10 · Python Animated Lab</div>
+        <div class="text-[11px] text-slate-400 font-mono" id="mobileCurrentTopic">1-1-python-calculator</div>
+      </div>
+    </div>
+    <span class="text-xs font-mono px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30" id="mobileProgressBadge">0/10</span>
+  </header>
+
+  <div class="flex flex-1 relative">
+    <!-- Sidebar Backdrop (Mobile) -->
+    <div id="sidebarBackdrop" class="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 hidden lg:hidden"></div>
+
+    <!-- Left Navigation Sidebar -->
+    <aside id="sidebar" class="fixed lg:sticky top-0 left-0 z-50 h-screen w-72 bg-[#0d1425]/95 backdrop-blur border-r border-slate-800 flex flex-col transform -translate-x-full lg:translate-x-0 transition-transform duration-200 ease-out shrink-0">
+      <!-- Brand Header -->
+      <div class="p-5 border-b border-slate-800">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-sky-400 to-indigo-600 flex items-center justify-center shadow-lg shadow-sky-500/20">
+            <svg class="w-5 h-5 text-white" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-sm font-extrabold text-white tracking-tight leading-tight">Engineering 10</h1>
+            <p class="text-[11px] text-sky-400 font-mono">Python Animated Lab</p>
+          </div>
+        </div>
+        <p class="text-[11px] text-slate-400 mt-2.5">Spring 2027 · George Witmer</p>
+
+        <!-- Overall Progress Bar -->
+        <div class="mt-4">
+          <div class="flex justify-between text-[11px] font-mono mb-1">
+            <span class="text-slate-400">Lab Mastery</span>
+            <span class="text-emerald-400 font-semibold" id="progressText">0 / 10 Solved</span>
+          </div>
+          <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+            <div id="progressBar" class="h-full bg-gradient-to-r from-sky-400 to-emerald-400 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Lecture Navigation List -->
+      <nav class="flex-1 overflow-y-auto p-3 space-y-5" id="sidebarNav">
+        <!-- Populated dynamically by JS -->
+      </nav>
+
+      <!-- Footer -->
+      <div class="p-3.5 border-t border-slate-800 text-[11px] text-slate-500 flex items-center justify-between font-mono">
+        <span>Interactive Studio</span>
+        <span class="text-sky-400/80">60fps Canvas</span>
+      </div>
+    </aside>
+
+    <!-- Main Stage -->
+    <main class="flex-1 min-w-0 p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto w-full">
+      <!-- Dynamic Module Content Container -->
+      <div id="moduleStage" class="space-y-6">
+        <!-- Rendered by JS -->
+      </div>
+    </main>
+  </div>
+
+  <!-- Application Script -->
+  <script>
+    // =========================================================================
+    // 1. GLOBAL STATE & ANIMATION LOOP MANAGER
+    // =========================================================================
+    const state = {
+      currentModuleId: '1-1',
+      completed: JSON.parse(localStorage.getItem('eng10_completed') || '{}'),
+      rafIds: [],
+      timers: []
+    };
+
+    function clearAnimations() {
+      state.rafIds.forEach(id => cancelAnimationFrame(id));
+      state.rafIds = [];
+      state.timers.forEach(id => clearInterval(id));
+      state.timers = [];
+    }
+
+    function registerRAF(fn) {
+      let running = true;
+      function loop(ts) {
+        if (!running) return;
+        fn(ts);
+        const id = requestAnimationFrame(loop);
+        state.rafIds.push(id);
+      }
+      const id = requestAnimationFrame(loop);
+      state.rafIds.push(id);
+      return () => { running = false; };
+    }
+
+    function markCompleted(moduleId) {
+      state.completed[moduleId] = true;
+      localStorage.setItem('eng10_completed', JSON.stringify(state.completed));
+      renderSidebar();
+      updateProgressUI();
+    }
+
+    function updateProgressUI() {
+      const count = Object.keys(state.completed).length;
+      const pct = (count / MODULES.length) * 100;
+      document.getElementById('progressText').textContent = `${count} / ${MODULES.length} Solved`;
+      document.getElementById('progressBar').style.width = `${pct}%`;
+      document.getElementById('mobileProgressBadge').textContent = `${count}/${MODULES.length}`;
+    }
+
+    // Utility to set up HiDPI responsive canvas
+    function setupCanvas(canvas, heightPx = 300) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.parentElement.getBoundingClientRect();
+      const width = Math.max(300, rect.width);
+      canvas.width = width * dpr;
+      canvas.height = heightPx * dpr;
+      canvas.style.height = heightPx + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w: width, h: heightPx };
+    }
+
+    // Syntax highlighting helper (lightweight & safe)
+    function highlightPythonLine(line) {
+      const escaped = line
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;');
+      // Split comment
+      const hashIdx = escaped.indexOf('#');
+      let codePart = hashIdx >= 0 ? escaped.slice(0, hashIdx) : escaped;
+      const commentPart = hashIdx >= 0 ? `<span class="text-slate-500 italic">${escaped.slice(hashIdx)}</span>` : '';
+
+      // Strings
+      codePart = codePart.replace(/(f?"[^"]*"|f?'[^']*')/g, '<span class="text-emerald-300">$1</span>');
+      // Keywords
+      codePart = codePart.replace(/\b(def|return|import|from|as|if|else|elif|None|True|False)\b/g, '<span class="text-violet-400 font-semibold">$1</span>');
+      // Builtins
+      codePart = codePart.replace(/\b(print|input|int|float|str|type|len|round)\b(?=\()/g, '<span class="text-sky-300">$1</span>');
+      // Numbers
+      codePart = codePart.replace(/\b(\d+\.?\d*)\b/g, '<span class="text-amber-300">$1</span>');
+
+      return codePart + commentPart;
+    }
+
+    function renderCodePanel(lines, activeLine = -1, errorLine = -1) {
+      return lines.map((line, idx) => {
+        const num = idx + 1;
+        const isActive = num === activeLine;
+        const isErr = num === errorLine;
+        const cls = isErr ? 'code-line error-line' : (isActive ? 'code-line active' : 'code-line');
+        return `<div class="${cls} px-3 py-0.5 flex items-start gap-3 font-mono text-xs sm:text-[13px] leading-relaxed" data-line="${num}">
+          <span class="text-slate-600 select-none w-5 text-right shrink-0">${num}</span>
+          <span class="text-slate-200 whitespace-pre overflow-x-auto">${highlightPythonLine(line)}</span>
+        </div>`;
+      }).join('');
+    }
+
+    function setActiveCodeLine(containerId, activeLine, errorLine = -1) {
+      const el = document.getElementById(containerId);
+      if (!el) return;
+      el.querySelectorAll('.code-line').forEach(row => {
+        const ln = parseInt(row.getAttribute('data-line'), 10);
+        row.classList.remove('active', 'error-line');
+        if (ln === errorLine) row.classList.add('error-line');
+        else if (ln === activeLine) row.classList.add('active');
+      });
+    }
+
+    // =========================================================================
+    // 2. MODULE METADATA DEFINITIONS (ALL 10 NOTEBOOKS)
+    // =========================================================================
+    const MODULES = [
+      {
+        id: '1-1',
+        lecture: 1,
+        file: '1-1-python-calculator.ipynb',
+        shortTitle: 'Python Calculator',
+        title: 'Python as a Calculator & Arithmetic Operators',
+        objectives: ['Arithmetic operators (+ - * / // % **)', 'Operator precedence (PEMDAS)', 'Parentheses for engineering formulas'],
+        pitfalls: [
+          '<strong>/ always returns a float:</strong> <code>10 / 2</code> gives <code>5.0</code>, not <code>5</code>.',
+          '<strong>** is right-associative:</strong> <code>2 ** 3 ** 2</code> is <code>2 ** 9 = 512</code>, not <code>64</code>.',
+          '<strong>ZeroDivisionError:</strong> Dividing or taking modulo by zero halts execution immediately.'
+        ],
+        sampleProblem: {
+          title: 'Self-Check: Concrete Slab & Span Division',
+          prompt: '1) A rectangular concrete slab is <strong>8.5 m × 12.0 m × 0.25 m</strong>. What is its volume (m³)?<br>2) What are <code>15 // 4</code> and <code>15 % 4</code>?',
+          type: 'multi-input',
+          fields: [
+            { id: 'vol', label: 'Slab Volume (m³)', placeholder: 'e.g. 25.5', expected: 25.5, tol: 0.01 },
+            { id: 'quot', label: '15 // 4', placeholder: 'int', expected: 3, tol: 0 },
+            { id: 'rem', label: '15 % 4', placeholder: 'int', expected: 3, tol: 0 }
+          ],
+          steps: [
+            'Volume = <code>8.5 * 12.0 * 0.25</code> = <code>102.0 * 0.25</code> = <strong>25.5 m³</strong>.',
+            '<code>15 // 4</code> counts how many full 4s fit in 15 → <strong>3</strong>.',
+            '<code>15 % 4</code> is the remainder: <code>15 - (3 * 4)</code> = <strong>3</strong>. Notice <code>(15 // 4)*4 + (15 % 4) == 15</code>!'
+          ]
+        }
+      },
+      {
+        id: '1-2',
+        lecture: 1,
+        file: '1-2-numeric-types.ipynb',
+        shortTitle: 'Numeric Types',
+        title: 'int, float, and Type Conversion',
+        objectives: ['Distinguish int vs float', 'Inspect types with type()', 'int() truncation vs // flooring on negatives'],
+        pitfalls: [
+          '<strong>int() truncates, never rounds:</strong> <code>int(47.9)</code> gives <code>47</code>, not <code>48</code>.',
+          '<strong>Negatives disagree:</strong> <code>int(-3.5)</code> is <code>-3</code> (toward zero), while <code>-7 // 2</code> is <code>-4</code> (toward -∞).',
+          '<strong>Float precision:</strong> <code>0.1 + 0.2</code> is <code>0.30000000000000004</code>. Round when displaying!'
+        ],
+        sampleProblem: {
+          title: 'Self-Check: Bridge Deck Expansion Joints',
+          prompt: 'A bridge deck is <strong>127.6 m</strong> long with expansion joints every <strong>15 m</strong>. Also, what does <code>type(7 / 1).__name__</code> return?',
+          type: 'multi-input',
+          fields: [
+            { id: 'sec', label: 'Full 15m sections (127.6 // 15)', placeholder: 'e.g. 8', expected: 8, tol: 0.01 },
+            { id: 'left', label: 'Leftover deck m (127.6 % 15)', placeholder: 'e.g. 7.6', expected: 7.6, tol: 0.05 },
+            { id: 'typ', label: 'type(7 / 1).__name__', placeholder: 'int or float', expectedStr: 'float' }
+          ],
+          steps: [
+            '<code>127.6 // 15</code> gives <strong>8.0</strong> (8 full 15 m sections = 120 m).',
+            '<code>127.6 % 15</code> gives <strong>7.6</strong> m left over.',
+            '<code>7 / 1</code> uses true division <code>/</code>, which ALWAYS produces a <strong>float</strong> (<code>7.0</code>).'
+          ]
+        }
+      },
+      {
+        id: '1-3',
+        lecture: 1,
+        file: '1-3-variables.ipynb',
+        shortTitle: 'Variables & Assignment',
+        title: 'Variables, Naming Rules & Multiple Assignment',
+        objectives: ['Descriptive snake_case naming', 'Augmented assignment (+=, *=)', 'Simultaneous tuple assignment & swapping'],
+        pitfalls: [
+          '<strong>Case sensitivity:</strong> <code>Velocity</code> and <code>velocity</code> are completely different variables.',
+          '<strong>Invalid names:</strong> Hyphens (<code>pipe-diameter</code>) are parsed as subtraction; digits cannot start a name.',
+          '<strong>= is assignment, not equality:</strong> <code>x = 5</code> stores 5; <code>==</code> tests equality.'
+        ],
+        sampleProblem: {
+          title: 'Self-Check: Trace Augmented & Tank Volume',
+          prompt: '1) Trace: <code>x = 3; x += 2; x *= 4</code>. What is <code>x</code>?<br>2) A water tank is <strong>4.0 m × 2.5 m × 3.0 m</strong>. Height is updated to <strong>3.5 m</strong>. What is the new volume (m³)?',
+          type: 'multi-input',
+          fields: [
+            { id: 'xval', label: 'Final value of x', placeholder: 'int', expected: 20, tol: 0 },
+            { id: 'tank', label: 'Updated Tank Volume (m³)', placeholder: 'float', expected: 35, tol: 0.01 }
+          ],
+          steps: [
+            '<code>x = 3</code> → <code>x += 2</code> makes <code>x = 5</code> → <code>x *= 4</code> makes <code>x = 20</code>.',
+            'With <code>height = 3.5</code>, <code>volume = 4.0 * 2.5 * 3.5 = 35.0 m³</code>.'
+          ]
+        }
+      },
+      {
+        id: '1-4',
+        lecture: 1,
+        file: '1-4-print-input.ipynb',
+        shortTitle: 'print(), input() & I/O',
+        title: 'print(), input(), Type Conversion & F-Strings',
+        objectives: ['print() sep and end arguments', 'input() always returns str', 'f-string formatting (:.2f)'],
+        pitfalls: [
+          '<strong>Forgetting to convert input():</strong> <code>"12" * 2</code> gives <code>"1212"</code>, not <code>24</code>!',
+          '<strong>Missing the f prefix:</strong> <code>"{depth} m"</code> prints literal braces; you need <code>f"{depth} m"</code>.',
+          '<strong>Non-numeric input:</strong> <code>int("twelve")</code> raises <code>ValueError</code>.'
+        ],
+        sampleProblem: {
+          title: 'Self-Check: Print Separators & Unit Conversion',
+          prompt: '1) What does <code>print("a", "b", "c", sep="-")</code> output?<br>2) A user enters pipe length <code>10</code> m. Using <code>length_m * 3.281</code> formatted with <code>:.2f</code>, what is the length in feet?',
+          type: 'multi-input',
+          fields: [
+            { id: 'sepout', label: 'print() output', placeholder: 'e.g. a-b-c', expectedStr: 'a-b-c' },
+            { id: 'feet', label: 'Length in feet (:.2f)', placeholder: 'e.g. 32.81', expected: 32.81, tol: 0.01 }
+          ],
+          steps: [
+            '<code>sep="-"</code> joins the three arguments with hyphens → <strong>a-b-c</strong>.',
+            '<code>float("10") * 3.281 = 32.81</code>, formatted with <code>f"{val:.2f}"</code> → <strong>32.81</strong>.'
+          ]
+        }
+      },
+      {
+        id: '2-1',
+        lecture: 2,
+        file: '2-1-strings-intro.ipynb',
+        shortTitle: 'Strings & Indexing',
+        title: 'str Basics: Creating, Concatenating & Indexing',
+        objectives: ['Concatenation (+) and repetition (*)', 'String length with len()', 'Zero-based & negative indexing'],
+        pitfalls: [
+          '<strong>Mixing str and numbers:</strong> <code>"depth: " + 12.5</code> raises <code>TypeError</code>. Use <code>str()</code> or f-strings.',
+          '<strong>Off-by-one IndexError:</strong> For length 6, valid positive indices are <code>0..5</code>, never <code>[6]</code>.',
+          '<strong>Immutability:</strong> You cannot do <code>sensor_id[0] = "X"</code>; create a new string instead.'
+        ],
+        sampleProblem: {
+          title: 'Self-Check: String Indexing & Parsing',
+          prompt: '1) What does <code>"MBC-7"[-3]</code> return?<br>2) In <code>rid = "WQ-2026-042"</code>, what is the positive index of the first digit of the year (<code>"2"</code>)?',
+          type: 'multi-input',
+          fields: [
+            { id: 'negidx', label: '"MBC-7"[-3]', placeholder: '1 character', expectedStr: 'C' },
+            { id: 'yridx', label: 'Index of "2" in "WQ-2026-042"', placeholder: 'int', expected: 3, tol: 0 }
+          ],
+          steps: [
+            'Counting from the end of <code>"MBC-7"</code>: <code>-1</code> is <code>"7"</code>, <code>-2</code> is <code>"-"</code>, <code>-3</code> is <strong>C</strong>.',
+            'In <code>"WQ-2026-042"</code>: <code>0:W, 1:Q, 2:-, 3:2</code> → index <strong>3</strong>.'
+          ]
+        }
+      },
+      {
+        id: '2-2',
+        lecture: 2,
+        file: '2-2-modules-import.ipynb',
+        shortTitle: 'Modules & math',
+        title: 'import and the math Module',
+        objectives: ['import math & dot notation', 'math.ceil() vs math.floor()', 'Radians in trigonometry'],
+        pitfalls: [
+          '<strong>Trig takes radians, not degrees:</strong> <code>math.sin(90)</code> is <code>0.894</code>, not <code>1.0</code>! Always use <code>math.radians()</code>.',
+          '<strong>Forgetting to import:</strong> Calling <code>sqrt(9)</code> without importing raises <code>NameError</code>.',
+          '<strong>Domain errors:</strong> <code>math.sqrt(-4)</code> raises <code>ValueError: math domain error</code>.'
+        ],
+        sampleProblem: {
+          title: 'Self-Check: Surveying Slope & Ceiling',
+          prompt: '1) What does <code>math.ceil(4.1)</code> return?<br>2) A surveyor measures a <strong>200 m</strong> slope at <strong>8°</strong> inclination. Compute the horizontal distance <code>200 * cos(radians(8))</code> (rounded to 2 decimals).',
+          type: 'multi-input',
+          fields: [
+            { id: 'cval', label: 'math.ceil(4.1)', placeholder: 'int', expected: 5, tol: 0 },
+            { id: 'hdist', label: 'Horizontal Distance (m)', placeholder: 'e.g. 198.05', expected: 198.05, tol: 0.05 }
+          ],
+          steps: [
+            '<code>math.ceil(4.1)</code> always rounds UP to the next integer → <strong>5</strong> (whereas <code>math.ceil(4.0)</code> is <code>4</code>).',
+            '<code>math.radians(8) ≈ 0.139626 rad</code>. <code>200 * math.cos(0.139626) = 198.0536...</code> → <strong>198.05 m</strong>.'
+          ]
+        }
+      },
+      {
+        id: '2-3',
+        lecture: 2,
+        file: '2-3-error-types.ipynb',
+        shortTitle: 'Errors & Tracebacks',
+        title: 'Syntax vs. Runtime Errors & Reading Tracebacks',
+        objectives: ['Syntax vs Runtime timing', 'Common runtime error types', 'Reading tracebacks bottom-to-top'],
+        pitfalls: [
+          '<strong>SyntaxError blocks the whole cell:</strong> Zero lines execute if a syntax error exists anywhere in the cell.',
+          '<strong>Runtime errors stop mid-execution:</strong> Earlier lines have already run before the failing line crashes.',
+          '<strong>Read bottom-to-top:</strong> The last line names the error; lines above show the call stack.'
+        ],
+        sampleProblem: {
+          title: 'Self-Check: Diagnosing Python Errors',
+          prompt: 'A traceback ends with: <code>TypeError: unsupported operand type(s) for +: \'int\' and \'str\'</code>. Which statement is true?',
+          type: 'mcq',
+          options: [
+            { id: 'a', text: 'Python failed to parse the cell before any line ran (SyntaxError).' },
+            { id: 'b', text: 'You tried to add a number and a string (e.g. 5 + "10"); fix by converting with int() or str().' },
+            { id: 'c', text: 'A variable name was misspelled and does not exist.' },
+            { id: 'd', text: 'You divided by zero during execution.' }
+          ],
+          correctOption: 'b',
+          steps: [
+            '<code>TypeError</code> is a runtime error caused by combining incompatible types.',
+            'Adding an <code>int</code> and a <code>str</code> with <code>+</code> is ambiguous in Python, so you must convert one side first.'
+          ]
+        }
+      },
+      {
+        id: '2-4',
+        lecture: 2,
+        file: '2-4-functions-defining.ipynb',
+        shortTitle: 'Defining Functions',
+        title: 'Defining Functions: def, Parameters, return & Scope',
+        objectives: ['def syntax & parameters vs arguments', 'return vs print (None)', 'Nested calls & local scope'],
+        pitfalls: [
+          '<strong>Forgetting return gives None:</strong> Printing inside a function displays text but returns <code>None</code>.',
+          '<strong>return ends the function immediately:</strong> Any code written after <code>return</code> is unreachable.',
+          '<strong>Local scope:</strong> Variables assigned inside a function do not modify outer variables of the same name.'
+        ],
+        sampleProblem: {
+          title: 'Self-Check: Return Values & Cylinder Volume',
+          prompt: '1) What does a function return if it has no <code>return</code> statement?<br>2) If <code>cylinder_volume(r, h)</code> returns <code>math.pi * r**2 * h</code>, what does <code>cylinder_volume(2, 5)</code> return (2 decimals)?',
+          type: 'multi-input',
+          fields: [
+            { id: 'noret', label: 'Return value with no return', placeholder: 'e.g. None', expectedStr: 'None' },
+            { id: 'cyl', label: 'cylinder_volume(2, 5)', placeholder: 'e.g. 62.83', expected: 62.83, tol: 0.05 }
+          ],
+          steps: [
+            'In Python, any function that finishes without hitting a <code>return</code> statement implicitly returns <strong>None</strong>.',
+            '<code>math.pi * 2**2 * 5 = 3.14159265 * 20 = 62.83185...</code> → <strong>62.83</strong>.'
+          ]
+        }
+      },
+      {
+        id: '2-5',
+        lecture: 2,
+        file: '2-5-functions-defaults.ipynb',
+        shortTitle: 'Defaults & Keywords',
+        title: 'Default Arguments and Keyword Arguments',
+        objectives: ['Assign default parameter values', 'Override defaults by position or keyword', 'Required params must precede defaults'],
+        pitfalls: [
+          '<strong>Required after default:</strong> <code>def f(x=1, y):</code> is a <code>SyntaxError</code>.',
+          '<strong>Keyword before positional:</strong> <code>beam_moment(factor=12, 12.0, 6.0)</code> is a <code>SyntaxError</code>.',
+          '<strong>Mutable defaults:</strong> Never use a list or dict as a default value; stick to numbers, strings, or <code>None</code>.'
+        ],
+        sampleProblem: {
+          title: 'Self-Check: Pipe Mass Flow with Keyword Argument',
+          prompt: 'Given <code>pipe_flow(diameter, velocity, density=1000)</code> returning <code>(pi/4) * diameter**2 * velocity * density</code>, calculate the mass flow rate (kg/s) for a <strong>0.3 m</strong> pipe at <strong>2.0 m/s</strong> carrying oil (<code>density=850</code>).',
+          type: 'multi-input',
+          fields: [
+            { id: 'mflow', label: 'Mass Flow Rate (kg/s, 2 dec)', placeholder: 'e.g. 120.17', expected: 120.17, tol: 0.1 }
+          ],
+          steps: [
+            'Call: <code>pipe_flow(0.3, 2.0, density=850)</code>.',
+            '<code>(math.pi / 4) * (0.3 ** 2) * 2.0 * 850</code> = <code>0.785398 * 0.09 * 1700</code> = <strong>120.17 kg/s</strong>.'
+          ]
+        }
+      },
+      {
+        id: '2-6',
+        lecture: 2,
+        file: '2-6-if-time.ipynb',
+        shortTitle: 'Engineering Capstone',
+        title: 'Lecture 2 Engineering Applications Workbench',
+        objectives: ['Parse structured sensor IDs', 'Debug unit mismatches with print()', 'Reusable unit & HVAC libraries'],
+        pitfalls: [
+          '<strong>Silent unit bugs:</strong> Mixing <code>cm²</code> and <code>m/s</code> gives no Python error, just a 10,000× wrong answer!',
+          '<strong>String-to-int parsing:</strong> Convert extracted digit characters with <code>int()</code> before incrementing.',
+          '<strong>Single source of truth:</strong> Encapsulate conversion factors inside functions so updates propagate everywhere.'
+        ],
+        sampleProblem: {
+          title: 'Self-Check: Capstone Verification',
+          prompt: '1) Using <code>rpm_to_rad_s(rpm) = rpm * (2 * pi / 60)</code>, what is <code>rpm_to_rad_s(60)</code> (2 decimals)?<br>2) In <code>hvac_load(floor_area, ceiling_height=3.0, occupants=1, lighting_density=10.0, equipment_density=15.0)</code>, what is the load (W) for a <strong>12 m²</strong> private office with all defaults?',
+          type: 'multi-input',
+          fields: [
+            { id: 'rads', label: 'rpm_to_rad_s(60) (rad/s)', placeholder: 'e.g. 6.28', expected: 6.28, tol: 0.02 },
+            { id: 'hvac', label: 'hvac_load(12) (Watts)', placeholder: 'e.g. 465', expected: 465, tol: 1 }
+          ],
+          steps: [
+            '<code>60 * (2 * math.pi / 60) = 2 * math.pi</code> ≈ <strong>6.28 rad/s</strong>.',
+            '<code>people = 1*75 = 75</code>, <code>lighting = 12*10 = 120</code>, <code>equip = 12*15 = 180</code>, <code>vol = 12*3.0*2.5 = 90</code>. Total = <code>75 + 120 + 180 + 90</code> = <strong>465 W</strong>.'
+          ]
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 3. SIDEBAR & SHELL RENDERING
+    // =========================================================================
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNav');
+      const lec1 = MODULES.filter(m => m.lecture === 1);
+      const lec2 = MODULES.filter(m => m.lecture === 2);
+
+      const renderGroup = (title, items) => `
+        <div>
+          <div class="px-2.5 mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400 font-mono">${title}</div>
+          <div class="space-y-1">
+            ${items.map(m => {
+              const active = m.id === state.currentModuleId;
+              const done = !!state.completed[m.id];
+              return `
+                <button onclick="selectModule('${m.id}')" class="w-full text-left px-3 py-2.5 rounded-xl flex items-center justify-between gap-2 transition-all ${
+                  active
+                    ? 'bg-sky-500/15 text-sky-300 border border-sky-500/40 shadow-sm shadow-sky-500/10'
+                    : 'text-slate-300 hover:bg-slate-800/70 border border-transparent'
+                }">
+                  <div class="min-w-0">
+                    <div class="text-xs font-semibold truncate">${m.id} · ${m.shortTitle}</div>
+                    <div class="text-[10px] font-mono text-slate-500 truncate">${m.file}</div>
+                  </div>
+                  ${done
+                    ? `<span class="w-5 h-5 rounded-full bg-emerald-500/20 text-emerald-400 flex items-center justify-center shrink-0" title="Completed">
+                        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                      </span>`
+                    : `<span class="w-2 h-2 rounded-full ${active ? 'bg-sky-400' : 'bg-slate-700'} shrink-0"></span>`
+                  }
+                </button>`;
+            }).join('')}
+          </div>
+        </div>
+      `;
+
+      nav.innerHTML =
+        renderGroup('Lecture 1: Python Foundations', lec1) +
+        renderGroup('Lecture 2: Strings, Modules, Errors & Functions', lec2);
+    }
+
+    function selectModule(id) {
+      clearAnimations();
+      state.currentModuleId = id;
+      const mod = MODULES.find(m => m.id === id);
+      document.getElementById('mobileCurrentTopic').textContent = mod.file;
+      closeMobileSidebar();
+      renderSidebar();
+      renderModule(mod);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    // Mobile drawer logic
+    const sidebarEl = document.getElementById('sidebar');
+    const backdropEl = document.getElementById('sidebarBackdrop');
+    document.getElementById('mobileMenuBtn').addEventListener('click', () => {
+      sidebarEl.classList.remove('-translate-x-full');
+      backdropEl.classList.remove('hidden');
+    });
+    function closeMobileSidebar() {
+      sidebarEl.classList.add('-translate-x-full');
+      backdropEl.classList.add('hidden');
+    }
+    backdropEl.addEventListener('click', closeMobileSidebar);
+
+    // =========================================================================
+    // 4. SAMPLE PROBLEM / SELF-CHECK RENDERER
+    // =========================================================================
+    function buildSampleProblemHTML(mod) {
+      const sp = mod.sampleProblem;
+      const isDone = !!state.completed[mod.id];
+      let inputsHTML = '';
+
+      if (sp.type === 'multi-input') {
+        inputsHTML = `<div class="grid grid-cols-1 sm:grid-cols-${Math.min(sp.fields.length, 3)} gap-3 mt-4">
+          ${sp.fields.map(f => `
+            <div>
+              <label class="block text-xs font-mono text-slate-400 mb-1">${f.label}</label>
+              <input id="sp_${f.id}" type="text" placeholder="${f.placeholder}"
+                class="w-full px-3 py-2 rounded-lg bg-[#0b1120] border border-slate-700 text-sm font-mono text-white focus:border-sky-400 focus:outline-none transition" />
+            </div>
+          `).join('')}
+        </div>`;
+      } else if (sp.type === 'mcq') {
+        inputsHTML = `<div class="space-y-2 mt-4">
+          ${sp.options.map(opt => `
+            <label class="flex items-start gap-3 p-3 rounded-xl bg-[#0b1120] border border-slate-800 hover:border-sky-500/40 cursor-pointer transition">
+              <input type="radio" name="sp_mcq" value="${opt.id}" class="mt-1 accent-sky-400" />
+              <span class="text-sm text-slate-200">${opt.text}</span>
+            </label>
+          `).join('')}
+        </div>`;
+      }
+
+      return `
+        <section class="rounded-2xl bg-[#111827]/90 border ${isDone ? 'border-emerald-500/40' : 'border-slate-800'} p-5 sm:p-6 shadow-xl">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2.5">
+              <span class="px-2.5 py-1 rounded-lg text-[11px] font-mono font-bold uppercase tracking-wider bg-amber-500/15 text-amber-400 border border-amber-500/30">Self-Check</span>
+              <h3 class="text-base font-bold text-white">${sp.title}</h3>
+            </div>
+            ${isDone ? '<span class="text-xs font-mono text-emerald-400 flex items-center gap-1">✓ Completed</span>' : ''}
+          </div>
+          <p class="text-sm text-slate-300 leading-relaxed">${sp.prompt}</p>
+          ${inputsHTML}
+          <div class="flex flex-wrap items-center gap-3 mt-4">
+            <button onclick="verifySampleProblem('${mod.id}')" class="px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-sm transition shadow-lg shadow-sky-500/20">
+              Verify Answer
+            </button>
+            <button onclick="toggleSteps()" class="px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-slate-200 font-medium text-sm border border-slate-700 transition">
+              Show Step-by-Step
+            </button>
+            <div id="spFeedback" class="text-sm font-medium"></div>
+          </div>
+          <div id="spSteps" class="hidden mt-4 p-4 rounded-xl bg-[#0b1120] border border-slate-800 space-y-2">
+            <div class="text-xs font-mono uppercase text-sky-400 font-semibold">Step-by-Step Solution</div>
+            <ul class="list-disc list-inside text-sm text-slate-300 space-y-1.5">
+              ${sp.steps.map(s => `<li>${s}</li>`).join('')}
+            </ul>
+          </div>
+        </section>
+      `;
+    }
+
+    function toggleSteps() {
+      const el = document.getElementById('spSteps');
+      if (el) el.classList.toggle('hidden');
+    }
+
+    function verifySampleProblem(modId) {
+      const mod = MODULES.find(m => m.id === modId);
+      const sp = mod.sampleProblem;
+      const fb = document.getElementById('spFeedback');
+      let allCorrect = true;
+
+      if (sp.type === 'multi-input') {
+        sp.fields.forEach(f => {
+          const inp = document.getElementById(`sp_${f.id}`);
+          const raw = (inp.value || '').trim();
+          let ok = false;
+          if (f.expectedStr !== undefined) {
+            ok = raw.replace(/^['"]|['"]$/g, '').toLowerCase() === f.expectedStr.toLowerCase();
+          } else {
+            const num = parseFloat(raw);
+            ok = !isNaN(num) && Math.abs(num - f.expected) <= (f.tol || 0);
+          }
+          inp.classList.remove('border-emerald-500', 'border-rose-500');
+          inp.classList.add(ok ? 'border-emerald-500' : 'border-rose-500');
+          if (!ok) allCorrect = false;
+        });
+      } else if (sp.type === 'mcq') {
+        const sel = document.querySelector('input[name="sp_mcq"]:checked');
+        allCorrect = sel && sel.value === sp.correctOption;
+      }
+
+      if (allCorrect) {
+        fb.innerHTML = `<span class="text-emerald-400">✓ Excellent! All answers verified. Module complete!</span>`;
+        markCompleted(modId);
+      } else {
+        fb.innerHTML = `<span class="text-rose-400">✗ Not quite — check highlighted fields or click "Show Step-by-Step".</span>`;
+      }
+    }
+
+    // =========================================================================
+    // 5. MAIN MODULE DISPATCHER
+    // =========================================================================
+    function renderModule(mod) {
+      const stage = document.getElementById('moduleStage');
+      const headerHTML = `
+        <header class="rounded-2xl bg-gradient-to-br from-[#111827] to-[#0f172a] border border-slate-800 p-5 sm:p-6 shadow-xl">
+          <div class="flex flex-wrap items-center gap-2 mb-2">
+            <span class="px-2.5 py-0.5 rounded-md bg-sky-500/15 text-sky-400 border border-sky-500/30 font-mono text-xs font-semibold">${mod.file}</span>
+            <span class="text-xs text-slate-400 font-mono">Lecture ${mod.lecture}</span>
+          </div>
+          <h2 class="text-xl sm:text-2xl font-extrabold text-white tracking-tight">${mod.title}</h2>
+          <div class="flex flex-wrap gap-2 mt-3">
+            ${mod.objectives.map(obj => `<span class="px-2.5 py-1 rounded-full bg-slate-800/90 border border-slate-700/80 text-xs text-slate-300">✦ ${obj}</span>`).join('')}
+          </div>
+        </header>
+      `;
+
+      const pitfallsHTML = `
+        <div class="rounded-2xl bg-rose-950/20 border border-rose-500/30 p-4 sm:p-5">
+          <div class="flex items-center gap-2 text-rose-400 font-bold text-xs uppercase tracking-wider font-mono mb-2.5">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"/></svg>
+            Common Pitfalls
+          </div>
+          <ul class="space-y-1.5 text-xs sm:text-sm text-slate-300 list-disc list-inside">
+            ${mod.pitfalls.map(p => `<li>${p}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+
+      stage.innerHTML = `
+        ${headerHTML}
+        <div id="interactiveWorkspace"></div>
+        ${pitfallsHTML}
+        ${buildSampleProblemHTML(mod)}
+      `;
+
+      const builders = {
+        '1-1': mountMod1_1,
+        '1-2': mountMod1_2,
+        '1-3': mountMod1_3,
+        '1-4': mountMod1_4,
+        '2-1': mountMod2_1,
+        '2-2': mountMod2_2,
+        '2-3': mountMod2_3,
+        '2-4': mountMod2_4,
+        '2-5': mountMod2_5,
+        '2-6': mountMod2_6,
+      };
+      builders[mod.id]();
+    }
+
+    // =========================================================================
+    // MODULE 1-1: PYTHON CALCULATOR (Beam Bending + Precedence Tree & Span Divider)
+    // =========================================================================
+    function mountMod1_1() {
+      const ws = document.getElementById('interactiveWorkspace');
+      let tab = 'beam';
+      let wVal = 12.0, lVal = 6.0;
+      let precStep = 0; // 0..3
+      let playing = true;
+      let lastStepTime = 0;
+      let spanA = 17, spanB = 5;
+
+      const codeBeam = [
+        '# Simply supported beam: M = w * L**2 / 8',
+        'w = 12.0   # Distributed load (kN/m)',
+        'L = 6.0    # Span length (m)',
+        'step1 = L ** 2          # 1) Exponentiation first',
+        'step2 = w * step1       # 2) Multiplication next',
+        'M = step2 / 8           # 3) Division last',
+        'print(f"Max Moment: {M:.1f} kN·m")'
+      ];
+      const codeSpan = [
+        '# Integer division (//) vs Modulo (%) vs True division (/)',
+        'a = 17     # Total beam length (m)',
+        'b = 5      # Standard span length (m)',
+        'full_spans = a // b     # Whole spans that fit',
+        'leftover   = a % b      # Remainder length',
+        'exact      = a / b      # Always returns float!',
+        'check = (a // b) * b + (a % b)  # Always equals a'
+      ];
+
+      function renderUI() {
+        clearAnimations();
+        ws.innerHTML = `
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div class="xl:col-span-7 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col gap-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex gap-2">
+                  <button id="t11Beam" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='beam'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">1. Beam Moment & Precedence</button>
+                  <button id="t11Span" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='span'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">2. Span Divider (// vs %)</button>
+                </div>
+                ${tab==='beam' ? `
+                  <div class="flex items-center gap-1.5">
+                    <button id="b11Play" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono text-sky-400 border border-slate-700">${playing?'Pause':'Play'}</button>
+                    <button id="b11Step" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono text-amber-400 border border-slate-700">Step</button>
+                    <button id="b11Reset" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono text-slate-300 border border-slate-700">Reset</button>
+                  </div>` : ''}
+              </div>
+
+              <div class="relative bg-[#0b1120] rounded-xl border border-slate-800 overflow-hidden">
+                <canvas id="c11"></canvas>
+              </div>
+
+              ${tab==='beam' ? `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#0b1120] p-3.5 rounded-xl border border-slate-800">
+                  <div>
+                    <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slate-400">Load w (kN/m)</span><span class="text-sky-400 font-bold" id="v11W">${wVal.toFixed(1)}</span></div>
+                    <input id="s11W" type="range" min="4" max="24" step="0.5" value="${wVal}" class="w-full" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slate-400">Span L (m)</span><span class="text-amber-400 font-bold" id="v11L">${lVal.toFixed(1)}</span></div>
+                    <input id="s11L" type="range" min="2" max="12" step="0.5" value="${lVal}" class="w-full" />
+                  </div>
+                </div>
+                <!-- Precedence Tree -->
+                <div id="precTree" class="p-3.5 rounded-xl bg-[#0b1120] border border-slate-800 font-mono text-xs sm:text-sm space-y-2"></div>
+              ` : `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#0b1120] p-3.5 rounded-xl border border-slate-800">
+                  <div>
+                    <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slate-400">Total Length a (m)</span><span class="text-sky-400 font-bold" id="v11A">${spanA}</span></div>
+                    <input id="s11A" type="range" min="5" max="30" step="1" value="${spanA}" class="w-full" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slate-400">Span Size b (m)</span><span class="text-amber-400 font-bold" id="v11B">${spanB}</span></div>
+                    <input id="s11B" type="range" min="2" max="10" step="1" value="${spanB}" class="w-full" />
+                  </div>
+                </div>
+                <div id="spanSummary" class="p-3.5 rounded-xl bg-[#0b1120] border border-slate-800 font-mono text-xs sm:text-sm text-center"></div>
+              `}
+            </div>
+
+            <div class="xl:col-span-5 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col">
+              <div class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold mb-3 flex items-center justify-between">
+                <span>Synchronized Python Code</span>
+                <span class="text-slate-500">PEMDAS: ** → * / // % → + -</span>
+              </div>
+              <div id="code11" class="bg-[#0b1120] rounded-xl border border-slate-800 py-3 overflow-x-auto flex-1">
+                ${renderCodePanel(tab==='beam'?codeBeam:codeSpan, tab==='beam'?4:4)}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('t11Beam').onclick = () => { tab = 'beam'; renderUI(); };
+        document.getElementById('t11Span').onclick = () => { tab = 'span'; renderUI(); };
+
+        if (tab === 'beam') {
+          document.getElementById('b11Play').onclick = () => {
+            playing = !playing;
+            document.getElementById('b11Play').textContent = playing ? 'Pause' : 'Play';
+          };
+          document.getElementById('b11Step').onclick = () => {
+            playing = false;
+            document.getElementById('b11Play').textContent = 'Play';
+            precStep = (precStep + 1) % 4;
+            updatePrecTree();
+          };
+          document.getElementById('b11Reset').onclick = () => {
+            precStep = 0; wVal = 12.0; lVal = 6.0;
+            document.getElementById('s11W').value = wVal;
+            document.getElementById('s11L').value = lVal;
+            document.getElementById('v11W').textContent = wVal.toFixed(1);
+            document.getElementById('v11L').textContent = lVal.toFixed(1);
+            updatePrecTree();
+          };
+          document.getElementById('s11W').oninput = (e) => {
+            wVal = parseFloat(e.target.value);
+            document.getElementById('v11W').textContent = wVal.toFixed(1);
+            updatePrecTree();
+          };
+          document.getElementById('s11L').oninput = (e) => {
+            lVal = parseFloat(e.target.value);
+            document.getElementById('v11L').textContent = lVal.toFixed(1);
+            updatePrecTree();
+          };
+          updatePrecTree();
+          startBeamCanvas();
+        } else {
+          document.getElementById('s11A').oninput = (e) => {
+            spanA = parseInt(e.target.value, 10);
+            document.getElementById('v11A').textContent = spanA;
+            updateSpanSummary();
+          };
+          document.getElementById('s11B').oninput = (e) => {
+            spanB = parseInt(e.target.value, 10);
+            document.getElementById('v11B').textContent = spanB;
+            updateSpanSummary();
+          };
+          updateSpanSummary();
+          startSpanCanvas();
+        }
+      }
+
+      function updatePrecTree() {
+        const el = document.getElementById('precTree');
+        if (!el) return;
+        const l2 = lVal * lVal;
+        const wl2 = wVal * l2;
+        const M = wl2 / 8;
+        const activeLines = [1, 4, 5, 6];
+        setActiveCodeLine('code11', activeLines[precStep]);
+
+        el.innerHTML = `
+          <div class="text-[11px] text-slate-400 uppercase mb-1">Operator Precedence Reduction (Step ${precStep}/3)</div>
+          <div class="flex flex-col gap-1.5 items-center">
+            <div class="px-3 py-1 rounded-lg ${precStep===0?'bg-sky-500/20 border border-sky-400 text-white':'text-slate-400'}">
+              ${wVal.toFixed(1)} * <span class="${precStep===1?'text-amber-300 font-bold underline':''}">${lVal.toFixed(1)} ** 2</span> / 8
+            </div>
+            ${precStep>=1 ? `<div class="text-slate-500">↓ <span class="text-[10px] text-amber-400">** highest precedence</span></div>
+            <div class="px-3 py-1 rounded-lg ${precStep===1?'bg-amber-500/20 border border-amber-400 text-amber-200':'text-slate-400'}">
+              <span class="${precStep===2?'text-sky-300 font-bold underline':''}">${wVal.toFixed(1)} * ${l2.toFixed(2)}</span> / 8
+            </div>` : ''}
+            ${precStep>=2 ? `<div class="text-slate-500">↓ <span class="text-[10px] text-sky-400">* and / run left-to-right</span></div>
+            <div class="px-3 py-1 rounded-lg ${precStep===2?'bg-sky-500/20 border border-sky-400 text-sky-200':'text-slate-400'}">
+              ${wl2.toFixed(2)} / 8
+            </div>` : ''}
+            ${precStep>=3 ? `<div class="text-slate-500">↓ <span class="text-[10px] text-emerald-400">Final Bending Moment</span></div>
+            <div class="px-4 py-1.5 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-bold text-base">
+              M = ${M.toFixed(2)} kN·m
+            </div>` : ''}
+          </div>
+        `;
+      }
+
+      function startBeamCanvas() {
+        const canvas = document.getElementById('c11');
+        registerRAF((ts) => {
+          if (playing && ts - lastStepTime > 1700) {
+            lastStepTime = ts;
+            precStep = (precStep + 1) % 4;
+            updatePrecTree();
+          }
+          const { ctx, w, h } = setupCanvas(canvas, 260);
+          ctx.clearRect(0, 0, w, h);
+
+          const padX = 48;
+          const beamY = 115;
+          const maxSpanPx = w - padX * 2;
+          const spanPx = Math.max(120, (lVal / 12) * maxSpanPx);
+          const x0 = (w - spanPx) / 2;
+          const x1 = x0 + spanPx;
+
+          // Animated distributed load arrows
+          const numArrows = Math.max(5, Math.floor(lVal * 1.4));
+          const arrowBob = Math.sin(ts / 300) * 4;
+          const arrowLen = 22 + (wVal / 24) * 26;
+          ctx.strokeStyle = '#38bdf8';
+          ctx.fillStyle = '#38bdf8';
+          ctx.lineWidth = 2;
+
+          // Top load bar
+          ctx.beginPath();
+          ctx.moveTo(x0, beamY - arrowLen - 16 + arrowBob);
+          ctx.lineTo(x1, beamY - arrowLen - 16 + arrowBob);
+          ctx.stroke();
+
+          for (let i = 0; i <= numArrows; i++) {
+            const ax = x0 + (i / numArrows) * spanPx;
+            const ayTop = beamY - arrowLen - 16 + arrowBob;
+            const ayBot = beamY - 12 + arrowBob * 0.3;
+            ctx.beginPath();
+            ctx.moveTo(ax, ayTop);
+            ctx.lineTo(ax, ayBot);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(ax - 4, ayBot - 6);
+            ctx.lineTo(ax + 4, ayBot - 6);
+            ctx.lineTo(ax, ayBot);
+            ctx.closePath();
+            ctx.fill();
+          }
+
+          ctx.font = '600 12px "JetBrains Mono"';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText(`w = ${wVal.toFixed(1)} kN/m`, w / 2, beamY - arrowLen - 24 + arrowBob);
+
+          // Beam body
+          ctx.fillStyle = '#334155';
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 2;
+          ctx.fillRect(x0, beamY - 6, spanPx, 12);
+          ctx.strokeRect(x0, beamY - 6, spanPx, 12);
+
+          // Supports (Pin & Roller)
+          ctx.fillStyle = '#f59e0b';
+          ctx.beginPath();
+          ctx.moveTo(x0, beamY + 6);
+          ctx.lineTo(x0 - 10, beamY + 22);
+          ctx.lineTo(x0 + 10, beamY + 22);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.beginPath();
+          ctx.arc(x1, beamY + 14, 8, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Bending Moment Parabola below beam
+          const M = (wVal * lVal * lVal) / 8;
+          const maxMomentDepth = Math.min(95, 22 + (M / 432) * 75);
+          ctx.beginPath();
+          ctx.moveTo(x0, beamY + 28);
+          for (let i = 0; i <= 50; i++) {
+            const t = i / 50;
+            const px = x0 + t * spanPx;
+            const py = beamY + 28 + 4 * t * (1 - t) * maxMomentDepth;
+            ctx.lineTo(px, py);
+          }
+          ctx.lineTo(x1, beamY + 28);
+          ctx.closePath();
+          const grad = ctx.createLinearGradient(0, beamY + 28, 0, beamY + 28 + maxMomentDepth);
+          grad.addColorStop(0, 'rgba(16, 185, 129, 0.08)');
+          grad.addColorStop(1, 'rgba(16, 185, 129, 0.45)');
+          ctx.fillStyle = grad;
+          ctx.fill();
+          ctx.strokeStyle = '#10b981';
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+
+          // Peak moment label
+          ctx.fillStyle = '#34d399';
+          ctx.font = '700 13px "JetBrains Mono"';
+          ctx.fillText(`M_max = ${M.toFixed(1)} kN·m`, w / 2, beamY + 46 + maxMomentDepth);
+          ctx.fillStyle = '#cbd5e1';
+          ctx.font = '11px "JetBrains Mono"';
+          ctx.fillText(`L = ${lVal.toFixed(1)} m`, w / 2, beamY + 22);
+        });
+      }
+
+      function updateSpanSummary() {
+        const q = Math.floor(spanA / spanB);
+        const r = spanA % spanB;
+        const exact = (spanA / spanB).toFixed(2);
+        const el = document.getElementById('spanSummary');
+        if (!el) return;
+        el.innerHTML = `
+          <div class="flex flex-wrap justify-center gap-3 mb-2">
+            <span class="px-2.5 py-1 rounded-lg bg-sky-500/15 text-sky-300 border border-sky-500/30">${spanA} // ${spanB} = <strong>${q}</strong> full spans</span>
+            <span class="px-2.5 py-1 rounded-lg bg-amber-500/15 text-amber-300 border border-amber-500/30">${spanA} % ${spanB} = <strong>${r}m</strong> leftover</span>
+            <span class="px-2.5 py-1 rounded-lg bg-violet-500/15 text-violet-300 border border-violet-500/30">${spanA} / ${spanB} = <strong>${exact}</strong> (float)</span>
+          </div>
+          <div class="text-emerald-400 text-xs">Identity check: (${q} * ${spanB}) + ${r} == ${spanA} ✓</div>
+        `;
+      }
+
+      function startSpanCanvas() {
+        const canvas = document.getElementById('c11');
+        registerRAF((ts) => {
+          const { ctx, w, h } = setupCanvas(canvas, 220);
+          ctx.clearRect(0, 0, w, h);
+          const pad = 36;
+          const totalW = w - pad * 2;
+          const q = Math.floor(spanA / spanB);
+          const r = spanA % spanB;
+          const unitW = totalW / spanA;
+          const y = 85, bh = 52;
+
+          // Draw full spans
+          for (let i = 0; i < q; i++) {
+            const sx = pad + i * spanB * unitW;
+            const sw = spanB * unitW - 3;
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.22)';
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(sx, y, sw, bh, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#e0f2fe';
+            ctx.font = '700 12px "JetBrains Mono"';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${spanB}m`, sx + sw / 2, y + 30);
+            ctx.fillStyle = '#7dd3fc';
+            ctx.font = '10px "JetBrains Mono"';
+            ctx.fillText(`Span #${i + 1}`, sx + sw / 2, y - 10);
+          }
+
+          // Draw remainder
+          if (r > 0) {
+            const rx = pad + q * spanB * unitW;
+            const rw = r * unitW;
+            const glow = 0.25 + 0.15 * Math.sin(ts / 250);
+            ctx.fillStyle = `rgba(245, 158, 11, ${glow})`;
+            ctx.strokeStyle = '#f59e0b';
+            ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            ctx.roundRect(rx, y, rw, bh, 6);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#fef3c7';
+            ctx.font = '700 12px "JetBrains Mono"';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${r}m`, rx + rw / 2, y + 30);
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = '10px "JetBrains Mono"';
+            ctx.fillText(`Rem (%)`, rx + rw / 2, y - 10);
+          }
+
+          // Total ruler below
+          ctx.strokeStyle = '#64748b';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(pad, y + bh + 24);
+          ctx.lineTo(pad + totalW, y + bh + 24);
+          ctx.stroke();
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '12px "JetBrains Mono"';
+          ctx.textAlign = 'center';
+          ctx.fillText(`Total Length a = ${spanA} m`, w / 2, y + bh + 44);
+        });
+      }
+
+      renderUI();
+    }
+
+    // =========================================================================
+    // MODULE 1-2: NUMERIC TYPES (Negative Number Line & Tensile Batch)
+    // =========================================================================
+    function mountMod1_2() {
+      const ws = document.getElementById('interactiveWorkspace');
+      let tab = 'neg';
+      let numVal = -7;
+      let coupons = 50, grp = 6, load = 847.3;
+
+      const codeNeg = [
+        '# Negative numbers: int() vs // disagree!',
+        'a = -7',
+        'b = 2',
+        'exact   = a / b        # -3.5  (float)',
+        'chopped = int(a / b)   # -3    (toward ZERO)',
+        'floored = a // b       # -4    (toward -infinity)',
+        'rem     = a % b        #  1    (same sign as divisor)'
+      ];
+      const codeBatch = [
+        '# Tensile test batch: int counts vs float measurements',
+        'total_coupons = 50          # int',
+        'group_size    = 6           # int',
+        'full_groups   = total_coupons // group_size  # 8 (int)',
+        'remainder     = total_coupons % group_size   # 2 (int)',
+        'total_load    = 847.3       # float (kN)',
+        'avg_load      = total_load / total_coupons   # float'
+      ];
+
+      function renderUI() {
+        clearAnimations();
+        ws.innerHTML = `
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div class="xl:col-span-7 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col gap-4">
+              <div class="flex flex-wrap gap-2">
+                <button id="t12Neg" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='neg'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">1. Number Line: int() vs //</button>
+                <button id="t12Batch" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='batch'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">2. Materials Tensile Batch</button>
+              </div>
+
+              <div class="relative bg-[#0b1120] rounded-xl border border-slate-800 overflow-hidden">
+                <canvas id="c12"></canvas>
+              </div>
+
+              ${tab==='neg' ? `
+                <div class="bg-[#0b1120] p-3.5 rounded-xl border border-slate-800 space-y-3">
+                  <div class="flex justify-between text-xs font-mono">
+                    <span class="text-slate-400">Numerator a (divided by 2)</span>
+                    <span class="text-sky-400 font-bold" id="v12Num">a = ${numVal} → a / 2 = ${(numVal/2).toFixed(1)}</span>
+                  </div>
+                  <input id="s12Num" type="range" min="-9" max="9" step="1" value="${numVal}" class="w-full" />
+                  <div id="negReadout" class="grid grid-cols-3 gap-2 text-center font-mono text-xs pt-1"></div>
+                </div>
+              ` : `
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#0b1120] p-3.5 rounded-xl border border-slate-800">
+                  <div>
+                    <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slate-400">Coupons (int)</span><span class="text-sky-400 font-bold" id="v12C">${coupons}</span></div>
+                    <input id="s12C" type="range" min="12" max="60" step="1" value="${coupons}" class="w-full" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slate-400">Group Size (int)</span><span class="text-amber-400 font-bold" id="v12G">${grp}</span></div>
+                    <input id="s12G" type="range" min="3" max="10" step="1" value="${grp}" class="w-full" />
+                  </div>
+                </div>
+                <div id="batchBadges" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 font-mono text-xs"></div>
+              `}
+            </div>
+
+            <div class="xl:col-span-5 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col gap-4">
+              <div>
+                <div class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold mb-3">Synchronized Python Code</div>
+                <div id="code12" class="bg-[#0b1120] rounded-xl border border-slate-800 py-3 overflow-x-auto">
+                  ${renderCodePanel(tab==='neg'?codeNeg:codeBatch, 5)}
+                </div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-[#0b1120] border border-slate-800 font-mono text-xs space-y-1.5">
+                <div class="text-violet-400 font-bold">Quick Type Check Demo</div>
+                <div class="flex justify-between"><span class="text-slate-300">10 / 2</span><span><code class="text-amber-300">5.0</code> <span class="px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300">float</span></span></div>
+                <div class="flex justify-between"><span class="text-slate-300">10 // 3</span><span><code class="text-sky-300">3</code> <span class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-300">int</span></span></div>
+                <div class="flex justify-between"><span class="text-slate-300">10.0 // 3</span><span><code class="text-amber-300">3.0</code> <span class="px-1.5 py-0.5 rounded bg-violet-500/20 text-violet-300">float</span></span></div>
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('t12Neg').onclick = () => { tab = 'neg'; renderUI(); };
+        document.getElementById('t12Batch').onclick = () => { tab = 'batch'; renderUI(); };
+
+        if (tab === 'neg') {
+          document.getElementById('s12Num').oninput = (e) => {
+            numVal = parseInt(e.target.value, 10);
+            document.getElementById('v12Num').textContent = `a = ${numVal} → a / 2 = ${(numVal/2).toFixed(1)}`;
+            updateNegReadout();
+          };
+          updateNegReadout();
+          startNegCanvas();
+        } else {
+          document.getElementById('s12C').oninput = (e) => {
+            coupons = parseInt(e.target.value, 10);
+            document.getElementById('v12C').textContent = coupons;
+            updateBatchBadges();
+          };
+          document.getElementById('s12G').oninput = (e) => {
+            grp = parseInt(e.target.value, 10);
+            document.getElementById('v12G').textContent = grp;
+            updateBatchBadges();
+          };
+          updateBatchBadges();
+          startBatchCanvas();
+        }
+      }
+
+      function updateNegReadout() {
+        const exact = numVal / 2;
+        const trunc = Math.trunc(exact);
+        const floor = Math.floor(exact);
+        document.getElementById('negReadout').innerHTML = `
+          <div class="p-2 rounded-lg bg-slate-800/80 border border-slate-700">
+            <div class="text-slate-400">a / 2</div>
+            <div class="text-white font-bold text-sm">${exact.toFixed(1)}</div>
+          </div>
+          <div class="p-2 rounded-lg bg-amber-500/15 border border-amber-500/40">
+            <div class="text-amber-300">int(a / 2)</div>
+            <div class="text-amber-200 font-bold text-sm">${trunc} <span class="text-[10px]">(→0)</span></div>
+          </div>
+          <div class="p-2 rounded-lg bg-sky-500/15 border border-sky-500/40">
+            <div class="text-sky-300">a // 2</div>
+            <div class="text-sky-200 font-bold text-sm">${floor} <span class="text-[10px]">(→-∞)</span></div>
+          </div>
+        `;
+      }
+
+      function startNegCanvas() {
+        const canvas = document.getElementById('c12');
+        registerRAF((ts) => {
+          const { ctx, w, h } = setupCanvas(canvas, 230);
+          ctx.clearRect(0, 0, w, h);
+
+          const pad = 35;
+          const lineY = 125;
+          const minV = -5, maxV = 5;
+          const toX = v => pad + ((v - minV) / (maxV - minV)) * (w - pad * 2);
+
+          // Axis
+          ctx.strokeStyle = '#475569';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.moveTo(pad - 10, lineY);
+          ctx.lineTo(w - pad + 10, lineY);
+          ctx.stroke();
+
+          // Ticks
+          for (let i = minV; i <= maxV; i++) {
+            const x = toX(i);
+            ctx.strokeStyle = i === 0 ? '#e2e8f0' : '#475569';
+            ctx.lineWidth = i === 0 ? 2.5 : 1.5;
+            ctx.beginPath();
+            ctx.moveTo(x, lineY - 8);
+            ctx.lineTo(x, lineY + 8);
+            ctx.stroke();
+            ctx.fillStyle = i === 0 ? '#ffffff' : '#94a3b8';
+            ctx.font = '600 11px "JetBrains Mono"';
+            ctx.textAlign = 'center';
+            ctx.fillText(i.toString(), x, lineY + 24);
+          }
+
+          const exact = numVal / 2;
+          const trunc = Math.trunc(exact);
+          const floor = Math.floor(exact);
+          const pulse = 0.5 + 0.5 * Math.sin(ts / 300);
+
+          // Exact point
+          const ex = toX(exact);
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.arc(ex, lineY, 6, 0, Math.PI * 2);
+          ctx.fill();
+
+          // Arrow for int() (above line, amber)
+          const tx = toX(trunc);
+          ctx.strokeStyle = '#f59e0b';
+          ctx.fillStyle = '#f59e0b';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(ex, lineY - 12);
+          ctx.quadraticCurveTo((ex + tx) / 2, lineY - 58 - pulse * 5, tx, lineY - 16);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(tx, lineY - 14, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.font = '700 12px "JetBrains Mono"';
+          ctx.fillText(`int() = ${trunc} (toward 0)`, (ex + tx) / 2, lineY - 64);
+
+          // Arrow for // (below line, cyan)
+          const fx = toX(floor);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.fillStyle = '#38bdf8';
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(ex, lineY + 34);
+          ctx.quadraticCurveTo((ex + fx) / 2, lineY + 76 + pulse * 5, fx, lineY + 36);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(fx, lineY + 34, 5, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillText(`// = ${floor} (floor left)`, (ex + fx) / 2, lineY + 94);
+        });
+      }
+
+      function updateBatchBadges() {
+        const full = Math.floor(coupons / grp);
+        const rem = coupons % grp;
+        const avg = load / coupons;
+        document.getElementById('batchBadges').innerHTML = `
+          <div class="p-3 rounded-xl bg-sky-500/10 border border-sky-500/30">
+            <div class="text-slate-400">full_groups</div>
+            <div class="text-lg font-bold text-sky-300">${full} <span class="text-[10px] px-1.5 py-0.5 rounded bg-sky-500/20">int</span></div>
+          </div>
+          <div class="p-3 rounded-xl bg-amber-500/10 border border-amber-500/30">
+            <div class="text-slate-400">remainder</div>
+            <div class="text-lg font-bold text-amber-300">${rem} <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/20">int</span></div>
+          </div>
+          <div class="p-3 rounded-xl bg-violet-500/10 border border-violet-500/30">
+            <div class="text-slate-400">avg_load</div>
+            <div class="text-lg font-bold text-violet-300">${avg.toFixed(2)} kN <span class="text-[10px] px-1.5 py-0.5 rounded bg-violet-500/20">float</span></div>
+          </div>
+        `;
+      }
+
+      function startBatchCanvas() {
+        const canvas = document.getElementById('c12');
+        registerRAF((ts) => {
+          const { ctx, w, h } = setupCanvas(canvas, 230);
+          ctx.clearRect(0, 0, w, h);
+
+          const full = Math.floor(coupons / grp);
+          const rem = coupons % grp;
+          const cols = Math.min(5, Math.max(3, Math.ceil((full + 1) / 2)));
+          const trayW = Math.min(100, (w - 40) / cols - 10);
+          const trayH = 56;
+
+          for (let t = 0; t < full; t++) {
+            const c = t % cols;
+            const r = Math.floor(t / cols);
+            const x = 20 + c * (trayW + 10);
+            const y = 24 + r * (trayH + 18);
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.12)';
+            ctx.strokeStyle = '#38bdf8';
+            ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.roundRect(x, y, trayW, trayH, 8);
+            ctx.fill();
+            ctx.stroke();
+
+            // Draw coupon dots inside
+            for (let k = 0; k < grp; k++) {
+              const dx = x + 12 + (k % 5) * ((trayW - 24) / Math.max(1, Math.min(grp, 5) - 1 || 1));
+              const dy = y + 20 + Math.floor(k / 5) * 18;
+              ctx.fillStyle = '#38bdf8';
+              ctx.beginPath();
+              ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '10px "JetBrains Mono"';
+            ctx.textAlign = 'center';
+            ctx.fillText(`Tray ${t + 1}`, x + trayW / 2, y + trayH + 12);
+          }
+
+          // Leftover tray
+          if (rem > 0) {
+            const c = full % cols;
+            const r = Math.floor(full / cols);
+            const x = 20 + c * (trayW + 10);
+            const y = 24 + r * (trayH + 18);
+            const pulse = 0.15 + 0.12 * Math.sin(ts / 250);
+            ctx.fillStyle = `rgba(245, 158, 11, ${pulse})`;
+            ctx.strokeStyle = '#f59e0b';
+            ctx.setLineDash([4, 3]);
+            ctx.beginPath();
+            ctx.roundRect(x, y, trayW, trayH, 8);
+            ctx.fill();
+            ctx.stroke();
+            ctx.setLineDash([]);
+
+            for (let k = 0; k < rem; k++) {
+              const dx = x + 16 + (k % 5) * 16;
+              const dy = y + 22 + Math.floor(k / 5) * 18;
+              ctx.fillStyle = '#fbbf24';
+              ctx.beginPath();
+              ctx.arc(dx, dy, 4.5, 0, Math.PI * 2);
+              ctx.fill();
+            }
+            ctx.fillStyle = '#fbbf24';
+            ctx.font = '600 10px "JetBrains Mono"';
+            ctx.textAlign = 'center';
+            ctx.fillText(`Leftover (${rem})`, x + trayW / 2, y + trayH + 12);
+          }
+        });
+      }
+
+      renderUI();
+    }
+
+    // =========================================================================
+    // MODULE 1-3: VARIABLES & ASSIGNMENT (Pipe Flow & Simultaneous Swap)
+    // =========================================================================
+    function mountMod1_3() {
+      const ws = document.getElementById('interactiveWorkspace');
+      let tab = 'pipe';
+      let D = 0.254, V = 2.1;
+      let swapMode = 'expr'; // 'expr' or 'swap'
+      let swapStep = 0; // 0: initial, 1: RHS eval, 2: assign
+
+      const codePipe = [
+        'import math',
+        'pipe_diameter   = 0.254   # m (slider)',
+        'flow_velocity   = 2.1     # m/s (slider)',
+        'pipe_radius = pipe_diameter / 2',
+        'pipe_area   = math.pi * pipe_radius ** 2',
+        'flow_rate   = pipe_area * flow_velocity',
+        'mass_flow   = flow_rate * 1000.0',
+        'head_loss   = 0.02 * (150 / pipe_diameter) * (flow_velocity**2 / (2*9.81))'
+      ];
+      const codeSwap = [
+        '# Multiple assignment evaluates RIGHT side first!',
+        'x, y = 7, 2',
+        'x, y = y * 2, x // y   # RHS: (4, 3) -> x=4, y=3',
+        '',
+        '# Swapping two values without a temp variable:',
+        'width, height = 4.0, 2.5',
+        'width, height = height, width  # -> 2.5, 4.0'
+      ];
+
+      function renderUI() {
+        clearAnimations();
+        ws.innerHTML = `
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div class="xl:col-span-7 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col gap-4">
+              <div class="flex flex-wrap gap-2">
+                <button id="t13Pipe" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='pipe'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">1. Live Pipe Flow Schematic</button>
+                <button id="t13Swap" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='swap'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">2. Simultaneous Assignment & Swap</button>
+              </div>
+
+              ${tab==='pipe' ? `
+                <div class="relative bg-[#0b1120] rounded-xl border border-slate-800 overflow-hidden">
+                  <canvas id="c13"></canvas>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#0b1120] p-3.5 rounded-xl border border-slate-800">
+                  <div>
+                    <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slate-400">pipe_diameter (m)</span><span class="text-sky-400 font-bold" id="v13D">${D.toFixed(3)}</span></div>
+                    <input id="s13D" type="range" min="0.15" max="0.50" step="0.005" value="${D}" class="w-full" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slate-400">flow_velocity (m/s)</span><span class="text-amber-400 font-bold" id="v13V">${V.toFixed(1)}</span></div>
+                    <input id="s13V" type="range" min="0.5" max="5.0" step="0.1" value="${V}" class="w-full" />
+                  </div>
+                </div>
+                <div id="pipeVars" class="grid grid-cols-2 sm:grid-cols-5 gap-2 font-mono text-xs"></div>
+              ` : `
+                <div class="bg-[#0b1120] rounded-xl border border-slate-800 p-5 space-y-5">
+                  <div class="flex flex-wrap items-center justify-between gap-2">
+                    <div class="flex gap-2">
+                      <button id="m13Expr" class="px-2.5 py-1 rounded-lg text-xs font-mono ${swapMode==='expr'?'bg-violet-500 text-white':'bg-slate-800 text-slate-300'}">x, y = y*2, x//y</button>
+                      <button id="m13Swap" class="px-2.5 py-1 rounded-lg text-xs font-mono ${swapMode==='swap'?'bg-violet-500 text-white':'bg-slate-800 text-slate-300'}">width, height = height, width</button>
+                    </div>
+                    <div class="flex gap-1.5">
+                      <button id="b13Step" class="px-3 py-1 rounded-lg bg-sky-500 text-slate-950 font-semibold text-xs">Next Step →</button>
+                      <button id="b13Reset" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs">Reset</button>
+                    </div>
+                  </div>
+                  <div id="swapStage" class="min-h-[210px] flex flex-col justify-center items-center gap-4"></div>
+                </div>
+              `}
+            </div>
+
+            <div class="xl:col-span-5 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col">
+              <div class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold mb-3">Synchronized Python Code</div>
+              <div id="code13" class="bg-[#0b1120] rounded-xl border border-slate-800 py-3 overflow-x-auto flex-1">
+                ${renderCodePanel(tab==='pipe'?codePipe:codeSwap, tab==='pipe'?2:2)}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('t13Pipe').onclick = () => { tab = 'pipe'; renderUI(); };
+        document.getElementById('t13Swap').onclick = () => { tab = 'swap'; swapStep = 0; renderUI(); };
+
+        if (tab === 'pipe') {
+          document.getElementById('s13D').oninput = e => {
+            D = parseFloat(e.target.value);
+            document.getElementById('v13D').textContent = D.toFixed(3);
+            updatePipeCards();
+          };
+          document.getElementById('s13V').oninput = e => {
+            V = parseFloat(e.target.value);
+            document.getElementById('v13V').textContent = V.toFixed(1);
+            updatePipeCards();
+          };
+          updatePipeCards();
+          startPipeCanvas();
+        } else {
+          document.getElementById('m13Expr').onclick = () => { swapMode = 'expr'; swapStep = 0; renderUI(); };
+          document.getElementById('m13Swap').onclick = () => { swapMode = 'swap'; swapStep = 0; renderUI(); };
+          document.getElementById('b13Step').onclick = () => { swapStep = (swapStep + 1) % 3; renderSwapStage(); };
+          document.getElementById('b13Reset').onclick = () => { swapStep = 0; renderSwapStage(); };
+          renderSwapStage();
+        }
+      }
+
+      function updatePipeCards() {
+        const r = D / 2;
+        const area = Math.PI * r * r;
+        const q = area * V;
+        const mflow = q * 1000;
+        const hloss = 0.02 * (150 / D) * ((V * V) / (2 * 9.81));
+        const items = [
+          { k: 'pipe_radius', v: r.toFixed(3) + ' m', c: 'sky' },
+          { k: 'pipe_area', v: area.toFixed(4) + ' m²', c: 'sky' },
+          { k: 'flow_rate', v: q.toFixed(4) + ' m³/s', c: 'emerald' },
+          { k: 'mass_flow', v: mflow.toFixed(1) + ' kg/s', c: 'amber' },
+          { k: 'head_loss', v: hloss.toFixed(2) + ' m', c: 'rose' }
+        ];
+        document.getElementById('pipeVars').innerHTML = items.map(it => `
+          <div class="p-2.5 rounded-xl bg-[#0b1120] border border-slate-800 text-center">
+            <div class="text-[10px] text-slate-400 truncate">${it.k}</div>
+            <div class="text-${it.c}-400 font-bold mt-0.5">${it.v}</div>
+          </div>
+        `).join('');
+      }
+
+      function startPipeCanvas() {
+        const canvas = document.getElementById('c13');
+        const particles = Array.from({ length: 42 }, () => ({
+          x: Math.random(),
+          y: (Math.random() - 0.5) * 0.8
+        }));
+
+        registerRAF(() => {
+          const { ctx, w, h } = setupCanvas(canvas, 200);
+          ctx.clearRect(0, 0, w, h);
+
+          const pipeH = 34 + ((D - 0.15) / 0.35) * 90;
+          const cy = h / 2;
+          const top = cy - pipeH / 2;
+          const bot = cy + pipeH / 2;
+
+          // Pipe interior
+          const grad = ctx.createLinearGradient(0, top, 0, bot);
+          grad.addColorStop(0, '#0c4a6e');
+          grad.addColorStop(0.5, '#0369a1');
+          grad.addColorStop(1, '#0c4a6e');
+          ctx.fillStyle = grad;
+          ctx.fillRect(24, top, w - 48, pipeH);
+
+          // Particles
+          ctx.fillStyle = '#bae6fd';
+          particles.forEach(p => {
+            p.x += (V * 0.0045);
+            if (p.x > 1) p.x -= 1;
+            const px = 28 + p.x * (w - 56);
+            const py = cy + p.y * (pipeH - 14);
+            ctx.beginPath();
+            ctx.arc(px, py, 3, 0, Math.PI * 2);
+            ctx.fill();
+          });
+
+          // Pipe walls
+          ctx.strokeStyle = '#94a3b8';
+          ctx.lineWidth = 5;
+          ctx.beginPath();
+          ctx.moveTo(24, top); ctx.lineTo(w - 24, top);
+          ctx.moveTo(24, bot); ctx.lineTo(w - 24, bot);
+          ctx.stroke();
+
+          // Diameter dimension arrow
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.moveTo(w - 14, top); ctx.lineTo(w - 14, bot);
+          ctx.stroke();
+          ctx.fillStyle = '#fbbf24';
+          ctx.font = '600 11px "JetBrains Mono"';
+          ctx.textAlign = 'center';
+          ctx.fillText(`D = ${D.toFixed(3)} m`, w / 2, top - 10);
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText(`v = ${V.toFixed(1)} m/s →`, w / 2, bot + 18);
+        });
+      }
+
+      function renderSwapStage() {
+        const el = document.getElementById('swapStage');
+        const isExpr = swapMode === 'expr';
+        const n1 = isExpr ? 'x' : 'width';
+        const n2 = isExpr ? 'y' : 'height';
+        const v1Init = isExpr ? 7 : 4.0;
+        const v2Init = isExpr ? 2 : 2.5;
+        const v1New = isExpr ? 4 : 2.5;
+        const v2New = isExpr ? 3 : 4.0;
+        const rhsLabel = isExpr ? '(y * 2, x // y) = (2*2, 7//2) = (4, 3)' : '(height, width) = (2.5, 4.0)';
+
+        setActiveCodeLine('code13', isExpr ? (swapStep === 0 ? 2 : 3) : (swapStep === 0 ? 6 : 7));
+
+        el.innerHTML = `
+          <div class="text-xs font-mono text-slate-400">
+            ${swapStep === 0 ? 'Step 0: Initial variable containers' : swapStep === 1 ? 'Step 1: Evaluate ENTIRE right-hand side using OLD values' : 'Step 2: Store both results simultaneously left-to-right!'}
+          </div>
+          <div class="flex items-center gap-8">
+            <div class="w-28 p-3 rounded-xl border-2 transition-all duration-300 text-center font-mono ${swapStep===2?'bg-emerald-500/20 border-emerald-400 scale-105':'bg-slate-800/80 border-sky-500/50'}">
+              <div class="text-xs text-slate-400">${n1}</div>
+              <div class="text-2xl font-bold text-white">${swapStep === 2 ? v1New : v1Init}</div>
+            </div>
+            <div class="w-28 p-3 rounded-xl border-2 transition-all duration-300 text-center font-mono ${swapStep===2?'bg-emerald-500/20 border-emerald-400 scale-105':'bg-slate-800/80 border-sky-500/50'}">
+              <div class="text-xs text-slate-400">${n2}</div>
+              <div class="text-2xl font-bold text-white">${swapStep === 2 ? v2New : v2Init}</div>
+            </div>
+          </div>
+          <div class="px-4 py-2.5 rounded-xl font-mono text-xs border transition-all duration-300 ${
+            swapStep === 1 ? 'bg-amber-500/20 border-amber-400 text-amber-200 scale-105' : 'bg-slate-900 border-slate-800 text-slate-500'
+          }">
+            RHS Temporary Tuple Tray: ${swapStep >= 1 ? rhsLabel : '(waiting...)'}
+          </div>
+        `;
+      }
+
+      renderUI();
+    }
+
+    // =========================================================================
+    // MODULE 1-4: PRINT(), INPUT() & BASIC I/O
+    // =========================================================================
+    function mountMod1_4() {
+      const ws = document.getElementById('interactiveWorkspace');
+      let tab = 'conveyor';
+      let rawInput = '12.5';
+      let convertOn = true;
+      let animProg = 0;
+      let sepVal = ' | ';
+      let endVal = '\\n';
+
+      const codeConv = [
+        '# input() ALWAYS returns a string!',
+        'raw = input("Enter depth (m): ")   # str',
+        'depth = float(raw)                 # convert to float',
+        'depth_ft = depth * 3.281           # arithmetic works!',
+        'print(f"Depth: {depth} m ({depth_ft:.1f} ft)")'
+      ];
+      const codePrint = [
+        '# Customising print() with sep and end',
+        'print("BH-04", "12.5m", "Clay", sep=" | ", end="\\n")',
+        'print("Status: OK")'
+      ];
+
+      function renderUI() {
+        clearAnimations();
+        ws.innerHTML = `
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div class="xl:col-span-7 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col gap-4">
+              <div class="flex flex-wrap gap-2">
+                <button id="t14Conv" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='conveyor'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">1. Borehole Logger & Type Conveyor</button>
+                <button id="t14Print" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='print'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">2. print(sep, end) Builder</button>
+              </div>
+
+              ${tab==='conveyor' ? `
+                <div class="relative bg-[#0b1120] rounded-xl border border-slate-800 overflow-hidden">
+                  <canvas id="c14"></canvas>
+                </div>
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-[#0b1120] p-3.5 rounded-xl border border-slate-800">
+                  <div class="flex items-center gap-2">
+                    <label class="text-xs font-mono text-slate-400">User types:</label>
+                    <input id="in14Raw" type="text" value="${rawInput}" class="w-24 px-2.5 py-1 rounded-lg bg-slate-900 border border-slate-700 font-mono text-sm text-emerald-300 focus:border-sky-400 focus:outline-none" />
+                  </div>
+                  <label class="flex items-center gap-2 cursor-pointer text-xs font-mono">
+                    <input id="chk14Conv" type="checkbox" ${convertOn?'checked':''} class="accent-sky-400 w-4 h-4" />
+                    <span class="${convertOn?'text-sky-300 font-semibold':'text-rose-400 font-semibold'}">Convert with float()</span>
+                  </label>
+                  <button id="b14Send" class="px-3 py-1.5 rounded-lg bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold text-xs">Send Packet</button>
+                </div>
+              ` : `
+                <div class="bg-[#0b1120] rounded-xl border border-slate-800 p-5 space-y-4">
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <div class="text-xs font-mono text-slate-400 mb-2">Choose sep=</div>
+                      <div class="flex flex-wrap gap-2">
+                        ${[' ', ' | ', '-', ', '].map(s => `<button class="sepBtn px-3 py-1 rounded-lg font-mono text-xs border ${sepVal===s?'bg-sky-500 text-slate-950 border-sky-400':'bg-slate-800 text-slate-300 border-slate-700'}" data-val="${s}">"${s}"</button>`).join('')}
+                      </div>
+                    </div>
+                    <div>
+                      <div class="text-xs font-mono text-slate-400 mb-2">Choose end=</div>
+                      <div class="flex flex-wrap gap-2">
+                        ${['\\n', ' ! ', '... ', ''].map(e => `<button class="endBtn px-3 py-1 rounded-lg font-mono text-xs border ${endVal===e?'bg-amber-500 text-slate-950 border-amber-400':'bg-slate-800 text-slate-300 border-slate-700'}" data-val="${e}">"${e}"</button>`).join('')}
+                      </div>
+                    </div>
+                  </div>
+                  <div class="p-4 rounded-xl bg-black/60 border border-slate-800 font-mono text-sm text-emerald-400 min-h-[90px]" id="term14"></div>
+                </div>
+              `}
+            </div>
+
+            <div class="xl:col-span-5 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col">
+              <div class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold mb-3">Synchronized Python Code</div>
+              <div id="code14" class="bg-[#0b1120] rounded-xl border border-slate-800 py-3 overflow-x-auto flex-1">
+                ${renderCodePanel(tab==='conveyor'?codeConv:codePrint, 2)}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('t14Conv').onclick = () => { tab = 'conveyor'; renderUI(); };
+        document.getElementById('t14Print').onclick = () => { tab = 'print'; renderUI(); };
+
+        if (tab === 'conveyor') {
+          document.getElementById('in14Raw').oninput = e => { rawInput = e.target.value; animProg = 0; };
+          document.getElementById('chk14Conv').onchange = e => { convertOn = e.target.checked; animProg = 0; renderUI(); };
+          document.getElementById('b14Send').onclick = () => { animProg = 0; };
+          startConveyorCanvas();
+        } else {
+          document.querySelectorAll('.sepBtn').forEach(b => b.onclick = () => { sepVal = b.dataset.val; renderUI(); });
+          document.querySelectorAll('.endBtn').forEach(b => b.onclick = () => { endVal = b.dataset.val; renderUI(); });
+          const joined = ['BH-04', '12.5m', 'Clay'].join(sepVal);
+          const term = document.getElementById('term14');
+          if (endVal === '\\n') {
+            term.innerHTML = `<div>&gt; ${joined}</div><div>&gt; Status: OK</div>`;
+          } else {
+            term.innerHTML = `<div>&gt; ${joined}<span class="text-amber-400">${endVal}</span>Status: OK</div>`;
+          }
+        }
+      }
+
+      function startConveyorCanvas() {
+        const canvas = document.getElementById('c14');
+        registerRAF(() => {
+          const { ctx, w, h } = setupCanvas(canvas, 230);
+          ctx.clearRect(0, 0, w, h);
+          animProg = Math.min(1, animProg + 0.008);
+
+          // Left Borehole Cross-section
+          const bhW = 90;
+          ctx.fillStyle = '#1e293b';
+          ctx.fillRect(16, 20, bhW, h - 40);
+          ctx.fillStyle = '#78350f';
+          ctx.fillRect(16, 20, bhW, 45);
+          ctx.fillStyle = '#92400e';
+          ctx.fillRect(16, 65, bhW, 65);
+          ctx.fillStyle = '#475569';
+          ctx.fillRect(16, 130, bhW, h - 150);
+
+          // Borehole shaft
+          const numDepth = parseFloat(rawInput);
+          const shaftH = isNaN(numDepth) ? 60 : Math.min(h - 60, Math.max(25, (numDepth / 25) * (h - 60)));
+          ctx.fillStyle = '#0b1120';
+          ctx.fillRect(52, 20, 18, shaftH);
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(52, 20, 18, shaftH);
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '600 10px "JetBrains Mono"';
+          ctx.textAlign = 'center';
+          ctx.fillText('Borehole', 16 + bhW / 2, 14);
+
+          // Conveyor Belt
+          const cX0 = 128, cX1 = w - 24, cY = 125;
+          ctx.strokeStyle = '#334155';
+          ctx.lineWidth = 8;
+          ctx.beginPath();
+          ctx.moveTo(cX0, cY + 20);
+          ctx.lineTo(cX1, cY + 20);
+          ctx.stroke();
+
+          // Converter Gate in middle
+          const gateX = (cX0 + cX1) / 2;
+          ctx.fillStyle = convertOn ? 'rgba(56, 189, 248, 0.18)' : 'rgba(244, 63, 94, 0.15)';
+          ctx.strokeStyle = convertOn ? '#38bdf8' : '#f43f5e';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.roundRect(gateX - 42, 48, 84, 96, 10);
+          ctx.fill();
+          ctx.stroke();
+          ctx.fillStyle = convertOn ? '#7dd3fc' : '#fda4af';
+          ctx.font = '700 11px "JetBrains Mono"';
+          ctx.fillText(convertOn ? 'float() GATE' : 'NO CONVERT', gateX, 68);
+
+          // Moving Packet
+          const px = cX0 + 36 + animProg * (cX1 - cX0 - 90);
+          const passedGate = px > gateX;
+          const isFloat = passedGate && convertOn && !isNaN(numDepth);
+          const isErr = passedGate && convertOn && isNaN(numDepth);
+
+          ctx.fillStyle = isErr ? '#f43f5e' : (isFloat ? '#38bdf8' : '#10b981');
+          ctx.beginPath();
+          ctx.roundRect(px - 38, cY - 22, 76, 36, 8);
+          ctx.fill();
+
+          ctx.fillStyle = '#0b1120';
+          ctx.font = '700 11px "JetBrains Mono"';
+          ctx.fillText(isErr ? 'ValueError' : (isFloat ? `${numDepth}` : `"${rawInput}"`), px, cY - 6);
+          ctx.font = '600 9px "JetBrains Mono"';
+          ctx.fillText(isErr ? 'ERR' : (isFloat ? '[float]' : '[str]'), px, cY + 8);
+
+          // Active line sync
+          if (animProg < 0.45) setActiveCodeLine('code14', 2);
+          else if (animProg < 0.85) setActiveCodeLine('code14', 3, isErr ? 3 : -1);
+          else setActiveCodeLine('code14', 5);
+
+          // Result box at bottom right
+          ctx.font = '600 12px "JetBrains Mono"';
+          ctx.textAlign = 'center';
+          if (animProg >= 0.95) {
+            if (isErr) {
+              ctx.fillStyle = '#f43f5e';
+              ctx.fillText(`ValueError: cannot convert "${rawInput}" to float`, (cX0 + cX1) / 2, h - 18);
+            } else if (convertOn) {
+              ctx.fillStyle = '#34d399';
+              ctx.fillText(`Output: Depth: ${numDepth} m (${(numDepth * 3.281).toFixed(1)} ft)`, (cX0 + cX1) / 2, h - 18);
+            } else {
+              ctx.fillStyle = '#fbbf24';
+              ctx.fillText(`Pitfall! "${rawInput}" * 2 → "${rawInput}${rawInput}" (string repeat!)`, (cX0 + cX1) / 2, h - 18);
+            }
+          }
+        });
+      }
+
+      renderUI();
+    }
+
+    // =========================================================================
+    // MODULE 2-1: STRINGS & INDEXING
+    // =========================================================================
+    function mountMod2_1() {
+      const ws = document.getElementById('interactiveWorkspace');
+      let tab = 'rail';
+      let strChoice = 'ENV-3A';
+      let selectedIdx = 0;
+      let isNeg = false;
+      let oobFlash = false;
+      let repStep = 0;
+
+      const codeRail = [
+        'sensor_id = "ENV-3A"',
+        'print(len(sensor_id))    # 6',
+        'print(sensor_id[0])      # "E"  (first char)',
+        'print(sensor_id[-1])     # "A"  (last char)',
+        '# sensor_id[6]           # IndexError!'
+      ];
+      const codeRep = [
+        '# Repetition (*) runs BEFORE concatenation (+)',
+        'left   = "-" * 3         # "---"',
+        'center = "*" * 3         # "***"',
+        'right  = "-" * 3         # "---"',
+        'banner = left + center + right  # "---***---"'
+      ];
+
+      function renderUI() {
+        clearAnimations();
+        ws.innerHTML = `
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div class="xl:col-span-7 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col gap-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex gap-2">
+                  <button id="t21Rail" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='rail'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">1. String Index Rail</button>
+                  <button id="t21Rep" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='rep'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">2. * vs + Precedence</button>
+                </div>
+                ${tab==='rail' ? `
+                  <div class="flex gap-1.5">
+                    <button id="s21Env" class="px-2.5 py-1 rounded-lg font-mono text-xs ${strChoice==='ENV-3A'?'bg-violet-500 text-white':'bg-slate-800 text-slate-300'}">"ENV-3A"</button>
+                    <button id="s21Wq" class="px-2.5 py-1 rounded-lg font-mono text-xs ${strChoice==='WQ-2026-042'?'bg-violet-500 text-white':'bg-slate-800 text-slate-300'}">"WQ-2026-042"</button>
+                  </div>` : ''}
+              </div>
+
+              ${tab==='rail' ? `
+                <div class="bg-[#0b1120] rounded-xl border border-slate-800 p-5 overflow-x-auto">
+                  <div class="text-xs font-mono text-slate-400 mb-4 text-center">Click any positive (top) or negative (bottom) index cell!</div>
+                  <div class="flex items-center justify-center gap-1.5 min-w-max py-2">
+                    ${strChoice.split('').map((ch, i) => {
+                      const neg = i - strChoice.length;
+                      const active = !oobFlash && (selectedIdx === i);
+                      return `
+                        <div class="flex flex-col items-center gap-1">
+                          <button onclick="pickStrIdx(${i}, false)" class="w-10 py-1 rounded text-[11px] font-mono transition ${active && !isNeg ? 'bg-sky-500 text-slate-950 font-bold':'bg-slate-800/80 text-sky-400 hover:bg-slate-700'}">[${i}]</button>
+                          <div class="w-10 h-11 rounded-lg flex items-center justify-center font-mono text-lg font-bold border-2 transition-all ${active ? 'bg-sky-500/20 border-sky-400 text-white scale-110 shadow-lg shadow-sky-500/20':'bg-slate-900 border-slate-700 text-slate-200'}">${ch}</div>
+                          <button onclick="pickStrIdx(${i}, true)" class="w-10 py-1 rounded text-[11px] font-mono transition ${active && isNeg ? 'bg-amber-500 text-slate-950 font-bold':'bg-slate-800/80 text-amber-400 hover:bg-slate-700'}">[${neg}]</button>
+                        </div>`;
+                    }).join('')}
+                    <!-- Out of bounds button -->
+                    <div class="flex flex-col items-center gap-1 ml-2">
+                      <button onclick="triggerOOB()" class="w-12 py-1 rounded text-[11px] font-mono bg-rose-500/20 text-rose-400 border border-rose-500/40 hover:bg-rose-500 hover:text-white transition">[${strChoice.length}]</button>
+                      <div class="w-12 h-11 rounded-lg flex items-center justify-center font-mono text-xs border-2 border-dashed ${oobFlash?'border-rose-500 bg-rose-500/20 text-rose-300 shake':'border-slate-700 text-slate-600'}">OOB</div>
+                      <span class="text-[10px] font-mono text-rose-400/70">Error</span>
+                    </div>
+                  </div>
+                  <div id="railResult" class="mt-4 p-3 rounded-xl bg-slate-900/90 border border-slate-800 font-mono text-sm text-center"></div>
+                </div>
+              ` : `
+                <div class="bg-[#0b1120] rounded-xl border border-slate-800 p-5 space-y-4 text-center font-mono">
+                  <div class="flex justify-center gap-2">
+                    <button id="b21Step" class="px-3 py-1.5 rounded-lg bg-sky-500 text-slate-950 font-semibold text-xs">Animate Step →</button>
+                    <button id="b21Reset" class="px-3 py-1.5 rounded-lg bg-slate-800 text-slate-300 text-xs">Reset</button>
+                  </div>
+                  <div class="text-sm text-slate-300">"-" * 3  +  "*" * 3  +  "-" * 3</div>
+                  <div id="repVisual" class="min-h-[110px] flex flex-col items-center justify-center gap-3"></div>
+                </div>
+              `}
+            </div>
+
+            <div class="xl:col-span-5 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col">
+              <div class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold mb-3">Synchronized Python Code</div>
+              <div id="code21" class="bg-[#0b1120] rounded-xl border border-slate-800 py-3 overflow-x-auto flex-1">
+                ${renderCodePanel(tab==='rail'?codeRail:codeRep, 3)}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('t21Rail').onclick = () => { tab = 'rail'; renderUI(); };
+        document.getElementById('t21Rep').onclick = () => { tab = 'rep'; repStep = 0; renderUI(); };
+
+        if (tab === 'rail') {
+          document.getElementById('s21Env').onclick = () => { strChoice = 'ENV-3A'; selectedIdx = 0; oobFlash = false; renderUI(); };
+          document.getElementById('s21Wq').onclick = () => { strChoice = 'WQ-2026-042'; selectedIdx = 0; oobFlash = false; renderUI(); };
+          updateRailResult();
+        } else {
+          document.getElementById('b21Step').onclick = () => { repStep = (repStep + 1) % 3; renderRepVisual(); };
+          document.getElementById('b21Reset').onclick = () => { repStep = 0; renderRepVisual(); };
+          renderRepVisual();
+        }
+      }
+
+      window.pickStrIdx = (idx, neg) => {
+        selectedIdx = idx;
+        isNeg = neg;
+        oobFlash = false;
+        renderUI();
+      };
+      window.triggerOOB = () => {
+        oobFlash = true;
+        renderUI();
+      };
+
+      function updateRailResult() {
+        const el = document.getElementById('railResult');
+        if (!el) return;
+        if (oobFlash) {
+          setActiveCodeLine('code21', -1, 5);
+          el.innerHTML = `<span class="text-rose-400 font-bold">IndexError: string index out of range!</span> <span class="text-slate-400 text-xs">(len = ${strChoice.length}, max valid index = ${strChoice.length - 1})</span>`;
+        } else {
+          const shownIdx = isNeg ? (selectedIdx - strChoice.length) : selectedIdx;
+          setActiveCodeLine('code21', isNeg ? 4 : 3);
+          el.innerHTML = `<span class="text-slate-400">"${strChoice}"[<span class="${isNeg?'text-amber-400':'text-sky-400'} font-bold">${shownIdx}</span>]</span> → <span class="text-emerald-400 font-bold text-base">"${strChoice[selectedIdx]}"</span>`;
+        }
+      }
+
+      function renderRepVisual() {
+        const el = document.getElementById('repVisual');
+        if (!el) return;
+        setActiveCodeLine('code21', repStep === 0 ? 1 : repStep === 1 ? 2 : 5);
+        if (repStep === 0) {
+          el.innerHTML = `<div class="text-xs text-slate-400">Click "Animate Step" to see * expand before + joins!</div>`;
+        } else if (repStep === 1) {
+          el.innerHTML = `
+            <div class="text-xs text-amber-400">Step 1: Repetition (*) expands first</div>
+            <div class="flex items-center gap-3">
+              <span class="px-3 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400 text-sky-300">"---"</span>
+              <span class="text-slate-500">+</span>
+              <span class="px-3 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400 text-amber-300">"***"</span>
+              <span class="text-slate-500">+</span>
+              <span class="px-3 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400 text-sky-300">"---"</span>
+            </div>`;
+        } else {
+          el.innerHTML = `
+            <div class="text-xs text-emerald-400">Step 2: Concatenation (+) snaps them together</div>
+            <div class="px-5 py-2 rounded-xl bg-emerald-500/20 border-2 border-emerald-400 text-emerald-300 text-lg font-bold tracking-widest">"---***---"</div>`;
+        }
+      }
+
+      renderUI();
+    }
+
+    // =========================================================================
+    // MODULE 2-2: MODULES & MATH (Surveying Triangle & ceil/floor)
+    // =========================================================================
+    function mountMod2_2() {
+      const ws = document.getElementById('interactiveWorkspace');
+      let tab = 'survey';
+      let dist = 125.0, angle = 12.5;
+      let degBug = false;
+      let roundVal = -2.3;
+
+      const codeSurvey = [
+        'import math',
+        'slope_dist  = 125.0   # m',
+        'grade_angle = 12.5    # degrees',
+        'rad   = math.radians(grade_angle)',
+        'horiz = slope_dist * math.cos(rad)',
+        'vert  = slope_dist * math.sin(rad)',
+        'print(f"Horiz: {horiz:.2f} m, Vert: {vert:.2f} m")'
+      ];
+      const codeRound = [
+        'import math',
+        'x = -2.3',
+        'print(math.ceil(x))   # -2 (always UP toward +inf)',
+        'print(math.floor(x))  # -3 (always DOWN toward -inf)',
+        'print(int(x))         # -2 (truncates toward 0)'
+      ];
+
+      function renderUI() {
+        clearAnimations();
+        ws.innerHTML = `
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div class="xl:col-span-7 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col gap-4">
+              <div class="flex flex-wrap gap-2">
+                <button id="t22Surv" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='survey'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">1. Surveying Slope Triangle</button>
+                <button id="t22Round" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='round'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">2. ceil() vs floor() vs int()</button>
+              </div>
+
+              ${tab==='survey' ? `
+                <div class="relative bg-[#0b1120] rounded-xl border border-slate-800 overflow-hidden">
+                  <canvas id="c22"></canvas>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 bg-[#0b1120] p-3.5 rounded-xl border border-slate-800">
+                  <div>
+                    <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slate-400">slope_dist (m)</span><span class="text-sky-400 font-bold" id="v22D">${dist.toFixed(0)} m</span></div>
+                    <input id="s22D" type="range" min="50" max="300" step="5" value="${dist}" class="w-full" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between text-xs font-mono mb-1"><span class="text-slate-400">grade_angle (°)</span><span class="text-amber-400 font-bold" id="v22A">${angle.toFixed(1)}°</span></div>
+                    <input id="s22A" type="range" min="0" max="60" step="0.5" value="${angle}" class="w-full" />
+                  </div>
+                </div>
+                <div class="p-3.5 rounded-xl bg-[#0b1120] border ${degBug?'border-rose-500/50':'border-slate-800'} flex flex-wrap items-center justify-between gap-2 font-mono text-xs">
+                  <label class="flex items-center gap-2 cursor-pointer">
+                    <input id="chk22Bug" type="checkbox" ${degBug?'checked':''} class="accent-rose-500 w-4 h-4" />
+                    <span class="text-rose-400 font-semibold">Degrees Bug Demo (skip math.radians)</span>
+                  </label>
+                  <div class="text-slate-300">
+                    ${degBug
+                      ? `math.sin(90) = <span class="text-rose-400 font-bold">0.8940</span> (WRONG! 90 rad)`
+                      : `math.sin(math.radians(90)) = <span class="text-emerald-400 font-bold">1.0000</span> ✓`}
+                  </div>
+                </div>
+              ` : `
+                <div class="bg-[#0b1120] rounded-xl border border-slate-800 p-5 space-y-4">
+                  <div class="flex flex-wrap gap-2 justify-center">
+                    ${[8.3, 7.85, -2.3, -1.5].map(v => `<button class="rBtn px-3 py-1 rounded-lg font-mono text-xs ${roundVal===v?'bg-sky-500 text-slate-950 font-bold':'bg-slate-800 text-slate-300'}" data-val="${v}">x = ${v}</button>`).join('')}
+                  </div>
+                  <div class="grid grid-cols-3 gap-3 text-center font-mono">
+                    <div class="p-4 rounded-xl bg-emerald-500/15 border border-emerald-500/40">
+                      <div class="text-xs text-emerald-300">math.ceil(${roundVal})</div>
+                      <div class="text-2xl font-bold text-white mt-1">${Math.ceil(roundVal)}</div>
+                      <div class="text-[10px] text-slate-400 mt-1">Round UP (+∞)</div>
+                    </div>
+                    <div class="p-4 rounded-xl bg-sky-500/15 border border-sky-500/40">
+                      <div class="text-xs text-sky-300">math.floor(${roundVal})</div>
+                      <div class="text-2xl font-bold text-white mt-1">${Math.floor(roundVal)}</div>
+                      <div class="text-[10px] text-slate-400 mt-1">Round DOWN (-∞)</div>
+                    </div>
+                    <div class="p-4 rounded-xl bg-amber-500/15 border border-amber-500/40">
+                      <div class="text-xs text-amber-300">int(${roundVal})</div>
+                      <div class="text-2xl font-bold text-white mt-1">${Math.trunc(roundVal)}</div>
+                      <div class="text-[10px] text-slate-400 mt-1">Chop toward 0</div>
+                    </div>
+                  </div>
+                </div>
+              `}
+            </div>
+
+            <div class="xl:col-span-5 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col">
+              <div class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold mb-3">Synchronized Python Code</div>
+              <div id="code22" class="bg-[#0b1120] rounded-xl border border-slate-800 py-3 overflow-x-auto flex-1">
+                ${renderCodePanel(tab==='survey'?codeSurvey:codeRound, 4)}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('t22Surv').onclick = () => { tab = 'survey'; renderUI(); };
+        document.getElementById('t22Round').onclick = () => { tab = 'round'; renderUI(); };
+
+        if (tab === 'survey') {
+          document.getElementById('s22D').oninput = e => { dist = parseFloat(e.target.value); document.getElementById('v22D').textContent = dist.toFixed(0) + ' m'; };
+          document.getElementById('s22A').oninput = e => { angle = parseFloat(e.target.value); document.getElementById('v22A').textContent = angle.toFixed(1) + '°'; };
+          document.getElementById('chk22Bug').onchange = e => { degBug = e.target.checked; renderUI(); };
+          startSurveyCanvas();
+        } else {
+          document.querySelectorAll('.rBtn').forEach(b => b.onclick = () => { roundVal = parseFloat(b.dataset.val); renderUI(); });
+        }
+      }
+
+      function startSurveyCanvas() {
+        const canvas = document.getElementById('c22');
+        registerRAF(() => {
+          const { ctx, w, h } = setupCanvas(canvas, 240);
+          ctx.clearRect(0, 0, w, h);
+
+          const x0 = 60, y0 = h - 42;
+          const maxLen = Math.min(w - 130, 320);
+          const scale = (dist / 300) * maxLen;
+          const rad = (angle * Math.PI) / 180;
+          const dx = Math.cos(rad) * scale;
+          const dy = Math.sin(rad) * scale;
+          const x1 = x0 + dx;
+          const y1 = y0 - dy;
+
+          // Triangle fill
+          ctx.fillStyle = 'rgba(56, 189, 248, 0.08)';
+          ctx.beginPath();
+          ctx.moveTo(x0, y0);
+          ctx.lineTo(x1, y0);
+          ctx.lineTo(x1, y1);
+          ctx.closePath();
+          ctx.fill();
+
+          // Horizontal leg
+          ctx.strokeStyle = '#38bdf8';
+          ctx.lineWidth = 2.5;
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); ctx.stroke();
+
+          // Vertical leg
+          ctx.strokeStyle = '#10b981';
+          ctx.beginPath(); ctx.moveTo(x1, y0); ctx.lineTo(x1, y1); ctx.stroke();
+
+          // Hypotenuse (slope)
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x1, y1); ctx.stroke();
+
+          // Angle arc
+          ctx.strokeStyle = '#a78bfa';
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          ctx.arc(x0, y0, 32, -rad, 0);
+          ctx.stroke();
+
+          // Labels
+          const horizVal = dist * Math.cos(rad);
+          const vertVal = dist * Math.sin(rad);
+          ctx.font = '600 11px "JetBrains Mono"';
+          ctx.textAlign = 'center';
+          ctx.fillStyle = '#38bdf8';
+          ctx.fillText(`horiz = ${horizVal.toFixed(2)} m`, (x0 + x1) / 2, y0 + 18);
+          ctx.fillStyle = '#34d399';
+          ctx.textAlign = 'left';
+          ctx.fillText(`vert = ${vertVal.toFixed(2)} m`, x1 + 8, (y0 + y1) / 2);
+          ctx.fillStyle = '#fbbf24';
+          ctx.textAlign = 'center';
+          ctx.fillText(`slope = ${dist.toFixed(0)} m`, (x0 + x1) / 2 - 18, (y0 + y1) / 2 - 12);
+          ctx.fillStyle = '#c4b5fd';
+          ctx.fillText(`${angle.toFixed(1)}°`, x0 + 48, y0 - 8);
+        });
+      }
+
+      renderUI();
+    }
+
+    // =========================================================================
+    // MODULE 2-3: ERROR TYPES & TRACEBACK SCANNER
+    // =========================================================================
+    function mountMod2_3() {
+      const ws = document.getElementById('interactiveWorkspace');
+      let tab = 'scanner';
+      let scanStep = 0; // 0: syntax ok, 1: first ok, 2: second crash, 3: tb bottom, 4: tb mid, 5: tb top
+      let errTab = 'NameError';
+
+      const codeTB = [
+        'def read_sensor(raw_value):',
+        '    converted = float(raw_value)  # crashes on "N/A"',
+        '    return converted * 1000',
+        '',
+        'first  = read_sensor("4.2")       # succeeds -> 4200.0',
+        'second = read_sensor("N/A")       # calls read_sensor',
+        'print(f"Total: {first + second}") # never reached'
+      ];
+
+      const errCatalog = {
+        NameError: { bad: 'print(sensor_voltage)', msg: "NameError: name 'sensor_voltage' is not defined", fix: 'sensor_voltage = 4.7\nprint(sensor_voltage)' },
+        TypeError: { bad: 'voltage = "4.7"\nprint(voltage + 1.0)', msg: 'TypeError: can only concatenate str (not "float") to str', fix: 'voltage = float("4.7")\nprint(voltage + 1.0)' },
+        ZeroDivisionError: { bad: 'total = 0\navg = 500 / total', msg: 'ZeroDivisionError: division by zero', fix: 'total = 5\navg = 500 / total' },
+        ValueError: { bad: 'temp = int("forty-two")', msg: "ValueError: invalid literal for int() with base 10: 'forty-two'", fix: 'temp = int("42")' },
+        IndexError: { bad: 's = "ENV-3A"\nprint(s[10])', msg: 'IndexError: string index out of range', fix: 's = "ENV-3A"\nprint(s[5])  # last valid index' }
+      };
+
+      function renderUI() {
+        clearAnimations();
+        ws.innerHTML = `
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div class="xl:col-span-7 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col gap-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex gap-2">
+                  <button id="t23Scan" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='scanner'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">1. Execution & Traceback Scanner</button>
+                  <button id="t23Exp" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='explorer'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">2. Runtime Error Explorer</button>
+                </div>
+                ${tab==='scanner' ? `
+                  <div class="flex gap-1.5">
+                    <button id="b23Step" class="px-3 py-1 rounded-lg bg-sky-500 text-slate-950 font-semibold text-xs">Step (${scanStep}/5) →</button>
+                    <button id="b23Reset" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-300 text-xs">Reset</button>
+                  </div>` : ''}
+              </div>
+
+              ${tab==='scanner' ? `
+                <div class="bg-[#0b1120] rounded-xl border border-slate-800 p-4 space-y-4 font-mono text-xs">
+                  <!-- Stage 1 & 2 Badges -->
+                  <div class="grid grid-cols-2 gap-3">
+                    <div class="p-3 rounded-xl border ${scanStep>=0?'bg-emerald-500/15 border-emerald-500/40 text-emerald-300':'bg-slate-900 border-slate-800 text-slate-500'}">
+                      <div class="font-bold">Stage 1: Syntax Parser</div>
+                      <div class="text-[11px] mt-0.5">✓ Syntax Valid — Cell Allowed to Run</div>
+                    </div>
+                    <div class="p-3 rounded-xl border ${scanStep>=2?'bg-rose-500/15 border-rose-500/40 text-rose-300':'bg-sky-500/10 border-sky-500/30 text-sky-300'}">
+                      <div class="font-bold">Stage 2: Runtime Executor</div>
+                      <div class="text-[11px] mt-0.5">${scanStep===0?'Ready...':scanStep===1?'Line 5 OK: first = 4200.0':'CRASH at Line 2 inside read_sensor()'}</div>
+                    </div>
+                  </div>
+
+                  <!-- Bottom-to-Top Traceback Box -->
+                  <div class="p-3.5 rounded-xl bg-black/60 border border-slate-800 space-y-1.5">
+                    <div class="text-slate-500 text-[11px] mb-1">Traceback (most recent call last) — Read BOTTOM to TOP ↑</div>
+                    <div class="px-2.5 py-1.5 rounded transition ${scanStep===5?'bg-amber-500/20 border border-amber-400 text-amber-200':'text-slate-400'}">
+                      3) Line 6: <code>second = read_sensor("N/A")</code> ← where the bad value came from
+                    </div>
+                    <div class="px-2.5 py-1.5 rounded transition ${scanStep===4?'bg-sky-500/20 border border-sky-400 text-sky-200':'text-slate-400'}">
+                      2) Line 2, in read_sensor: <code>converted = float(raw_value)</code> ← failing line
+                    </div>
+                    <div class="px-2.5 py-1.5 rounded transition ${scanStep===3?'bg-rose-500/25 border border-rose-400 text-rose-200 font-bold':'text-rose-400/80'}">
+                      1) ValueError: could not convert string to float: 'N/A' ← START HERE!
+                    </div>
+                  </div>
+                </div>
+              ` : `
+                <div class="bg-[#0b1120] rounded-xl border border-slate-800 p-4 space-y-4">
+                  <div class="flex flex-wrap gap-1.5">
+                    ${Object.keys(errCatalog).map(k => `<button class="eTab px-2.5 py-1 rounded-lg font-mono text-xs ${errTab===k?'bg-rose-500 text-white font-bold':'bg-slate-800 text-slate-300'}" data-k="${k}">${k}</button>`).join('')}
+                  </div>
+                  <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
+                    <div class="p-3 rounded-xl bg-rose-950/30 border border-rose-500/30">
+                      <div class="text-rose-400 font-bold mb-1.5">✗ Triggers ${errTab}</div>
+                      <pre class="text-slate-200 whitespace-pre-wrap">${errCatalog[errTab].bad}</pre>
+                      <div class="mt-2 pt-2 border-t border-rose-500/20 text-rose-300 text-[11px]">${errCatalog[errTab].msg}</div>
+                    </div>
+                    <div class="p-3 rounded-xl bg-emerald-950/25 border border-emerald-500/30">
+                      <div class="text-emerald-400 font-bold mb-1.5">✓ Fixed Version</div>
+                      <pre class="text-slate-200 whitespace-pre-wrap">${errCatalog[errTab].fix}</pre>
+                    </div>
+                  </div>
+                </div>
+              `}
+            </div>
+
+            <div class="xl:col-span-5 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col">
+              <div class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold mb-3">Synchronized Python Code</div>
+              <div id="code23" class="bg-[#0b1120] rounded-xl border border-slate-800 py-3 overflow-x-auto flex-1">
+                ${renderCodePanel(codeTB, scanStep===1?5:(scanStep===5?6:-1), (scanStep===2||scanStep===4)?2:-1)}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('t23Scan').onclick = () => { tab = 'scanner'; renderUI(); };
+        document.getElementById('t23Exp').onclick = () => { tab = 'explorer'; renderUI(); };
+        if (tab === 'scanner') {
+          document.getElementById('b23Step').onclick = () => { scanStep = (scanStep + 1) % 6; renderUI(); };
+          document.getElementById('b23Reset').onclick = () => { scanStep = 0; renderUI(); };
+        } else {
+          document.querySelectorAll('.eTab').forEach(b => b.onclick = () => { errTab = b.dataset.k; renderUI(); });
+        }
+      }
+
+      renderUI();
+    }
+
+    // =========================================================================
+    // MODULE 2-4: DEFINING FUNCTIONS (print vs return & Nested/Local Scope)
+    // =========================================================================
+    function mountMod2_4() {
+      const ws = document.getElementById('interactiveWorkspace');
+      let tab = 'machine';
+      let prog = 0;
+      let scopeStep = 0;
+
+      const codeMachine = [
+        '# Version A: prints, returns None',
+        'def kinetic_energy_print(m, v):',
+        '    print(f"KE = {0.5 * m * v**2:.1f} J")',
+        '',
+        '# Version B: returns value for reuse!',
+        'def kinetic_energy(m, v):',
+        '    return 0.5 * m * v**2',
+        '',
+        'total = kinetic_energy(2.0, 10.0) + kinetic_energy(3.0, 8.0)'
+      ];
+      const codeScope = [
+        '# Nested calls: inner runs first',
+        'def f(x): return x * 2',
+        'def g(x): return x + 3',
+        'print(g(f(4)))      # f(4)=8 -> g(8)=11',
+        '',
+        '# Local scope: inner x does NOT change outer x',
+        'x = 10',
+        'def show_local():',
+        '    x = 5           # local x only!',
+        'show_local()        # outer x is still 10'
+      ];
+
+      function renderUI() {
+        clearAnimations();
+        ws.innerHTML = `
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div class="xl:col-span-7 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col gap-4">
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="flex gap-2">
+                  <button id="t24Mach" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='machine'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">1. print() vs return Machine</button>
+                  <button id="t24Scope" class="px-3 py-1.5 rounded-lg text-xs font-semibold transition ${tab==='scope'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300 hover:bg-slate-700'}">2. Nested Call & Local Scope</button>
+                </div>
+                ${tab==='machine' ? `<button id="b24Run" class="px-3 py-1 rounded-lg bg-sky-500 text-slate-950 font-semibold text-xs">Replay Machines</button>` : `<button id="b24Step" class="px-3 py-1 rounded-lg bg-sky-500 text-slate-950 font-semibold text-xs">Step Scope →</button>`}
+              </div>
+
+              ${tab==='machine' ? `
+                <div class="relative bg-[#0b1120] rounded-xl border border-slate-800 overflow-hidden">
+                  <canvas id="c24"></canvas>
+                </div>
+              ` : `
+                <div class="bg-[#0b1120] rounded-xl border border-slate-800 p-5 space-y-5 font-mono text-xs">
+                  <div class="p-3.5 rounded-xl bg-slate-900 border border-slate-800">
+                    <div class="text-sky-400 font-bold mb-2">Nested Call Pipeline: g(f(4))</div>
+                    <div class="flex flex-wrap items-center justify-center gap-2 text-sm">
+                      <span class="px-2.5 py-1 rounded bg-slate-800 text-white">4</span>
+                      <span class="text-slate-500">→</span>
+                      <span class="px-2.5 py-1 rounded ${scopeStep>=1?'bg-sky-500/20 border border-sky-400 text-sky-300':'bg-slate-800 text-slate-500'}">f(4) = 8</span>
+                      <span class="text-slate-500">→</span>
+                      <span class="px-2.5 py-1 rounded ${scopeStep>=2?'bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-bold':'bg-slate-800 text-slate-500'}">g(8) = 11</span>
+                    </div>
+                  </div>
+                  <div class="p-4 rounded-xl border border-slate-700 bg-slate-900/60">
+                    <div class="flex items-center justify-between mb-3">
+                      <span class="text-slate-400">Global Scope</span>
+                      <span class="px-3 py-1 rounded-lg bg-sky-500/20 border border-sky-400 text-sky-300 font-bold">x = 10 (untouched!)</span>
+                    </div>
+                    <div class="p-3.5 rounded-xl border-2 border-dashed transition-all ${scopeStep===1?'border-amber-400 bg-amber-500/10':'border-slate-700 bg-slate-950/50 opacity-60'}">
+                      <div class="text-amber-300 font-bold mb-1">Sealed Local Scope: show_local()</div>
+                      <div class="text-slate-300">${scopeStep===1 ? 'Creates local x = 5 → prints 5' : scopeStep===2 ? 'Function ended → local x destroyed!' : 'Waiting for call...'}</div>
+                    </div>
+                  </div>
+                </div>
+              `}
+            </div>
+
+            <div class="xl:col-span-5 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col">
+              <div class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold mb-3">Synchronized Python Code</div>
+              <div id="code24" class="bg-[#0b1120] rounded-xl border border-slate-800 py-3 overflow-x-auto flex-1">
+                ${renderCodePanel(tab==='machine'?codeMachine:codeScope, tab==='machine'?7:4)}
+              </div>
+            </div>
+          </div>
+        `;
+
+        document.getElementById('t24Mach').onclick = () => { tab = 'machine'; prog = 0; renderUI(); };
+        document.getElementById('t24Scope').onclick = () => { tab = 'scope'; scopeStep = 0; renderUI(); };
+        if (tab === 'machine') {
+          document.getElementById('b24Run').onclick = () => { prog = 0; };
+          startMachineCanvas();
+        } else {
+          document.getElementById('b24Step').onclick = () => { scopeStep = (scopeStep + 1) % 3; renderUI(); };
+        }
+      }
+
+      function startMachineCanvas() {
+        const canvas = document.getElementById('c24');
+        registerRAF(() => {
+          const { ctx, w, h } = setupCanvas(canvas, 260);
+          ctx.clearRect(0, 0, w, h);
+          prog = Math.min(1, prog + 0.007);
+
+          const drawMachine = (yCenter, title, isReturn) => {
+            const mx = w / 2 - 75, mw = 150, mh = 66;
+            // Machine Box
+            ctx.fillStyle = isReturn ? 'rgba(16, 185, 129, 0.14)' : 'rgba(244, 63, 94, 0.12)';
+            ctx.strokeStyle = isReturn ? '#10b981' : '#f43f5e';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.roundRect(mx, yCenter - mh / 2, mw, mh, 10);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.font = '700 11px "JetBrains Mono"';
+            ctx.textAlign = 'center';
+            ctx.fillText(title, w / 2, yCenter - 8);
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = '10px "JetBrains Mono"';
+            ctx.fillText('0.5 * 2.0 * 10.0**2', w / 2, yCenter + 12);
+
+            // Input token
+            if (prog < 0.45) {
+              const t = prog / 0.45;
+              const ix = 28 + t * (mx - 36);
+              ctx.fillStyle = '#38bdf8';
+              ctx.beginPath(); ctx.roundRect(ix - 24, yCenter - 12, 48, 24, 6); ctx.fill();
+              ctx.fillStyle = '#0b1120';
+              ctx.font = '700 10px "JetBrains Mono"';
+              ctx.fillText('2, 10', ix, yCenter + 4);
+            }
+
+            // Output token
+            if (prog >= 0.5) {
+              const t = Math.min(1, (prog - 0.5) / 0.45);
+              const ox = mx + mw + 16 + t * (w - (mx + mw) - 85);
+              ctx.fillStyle = isReturn ? '#10b981' : '#475569';
+              ctx.beginPath(); ctx.roundRect(ox - 28, yCenter - 13, 56, 26, 6); ctx.fill();
+              ctx.fillStyle = isReturn ? '#0b1120' : '#f43f5e';
+              ctx.font = '700 11px "JetBrains Mono"';
+              ctx.fillText(isReturn ? '100.0' : 'None', ox, yCenter + 4);
+
+              if (!isReturn) {
+                ctx.fillStyle = '#fbbf24';
+                ctx.font = '10px "JetBrains Mono"';
+                ctx.fillText('Screen: "KE = 100.0 J"', w / 2, yCenter - mh / 2 - 8);
+              } else if (prog > 0.92) {
+                ctx.fillStyle = '#34d399';
+                ctx.font = '600 10px "JetBrains Mono"';
+                ctx.fillText('+ 96.0 = 196.0 J ✓', w - 68, yCenter + 30);
+              }
+            }
+          };
+
+          drawMachine(72, 'kinetic_energy_print()', false);
+          drawMachine(190, 'kinetic_energy() [return]', true);
+        });
+      }
+
+      renderUI();
+    }
+
+    // =========================================================================
+    // MODULE 2-5: DEFAULT & KEYWORD ARGUMENTS (Socket Switchboard)
+    // =========================================================================
+    function mountMod2_5() {
+      const ws = document.getElementById('interactiveWorkspace');
+      let preset = 'simply';
+
+      const presets = {
+        simply: {
+          call: 'beam_moment(12.0, 6.0)',
+          fn: 'beam_moment',
+          sockets: [
+            { name: 'load', val: '12.0', mode: 'POS' },
+            { name: 'span', val: '6.0', mode: 'POS' },
+            { name: 'factor=8', val: '8', mode: 'DEFAULT' }
+          ],
+          result: '54.0 kN·m (Simply Supported)',
+          error: false
+        },
+        fixed: {
+          call: 'beam_moment(12.0, 6.0, factor=12)',
+          fn: 'beam_moment',
+          sockets: [
+            { name: 'load', val: '12.0', mode: 'POS' },
+            { name: 'span', val: '6.0', mode: 'POS' },
+            { name: 'factor=8', val: '12', mode: 'OVERRIDE' }
+          ],
+          result: '36.0 kN·m (Fixed-End Beam)',
+          error: false
+        },
+        skip: {
+          call: 'foundation_bearing(500, 2.5, correction=1.1)',
+          fn: 'foundation_bearing',
+          sockets: [
+            { name: 'load', val: '500', mode: 'POS' },
+            { name: 'area', val: '2.5', mode: 'POS' },
+            { name: 'water_depth=0.0', val: '0.0', mode: 'DEFAULT' },
+            { name: 'correction=1.0', val: '1.1', mode: 'OVERRIDE' }
+          ],
+          result: '220.0 kPa (Skipped middle default!)',
+          error: false
+        },
+        invalid: {
+          call: 'foundation_bearing(load=500, 2.5)',
+          fn: 'foundation_bearing',
+          sockets: [],
+          result: 'SyntaxError: positional argument follows keyword argument!',
+          error: true
+        }
+      };
+
+      const codeDef = [
+        'def beam_moment(load, span, factor=8):',
+        '    return load * span**2 / factor',
+        '',
+        'def foundation_bearing(load, area, water_depth=0.0, correction=1.0):',
+        '    gross = load / area',
+        '    return (gross - water_depth * 9.81 / 1000) * correction'
+      ];
+
+      function renderUI() {
+        clearAnimations();
+        const p = presets[preset];
+        ws.innerHTML = `
+          <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
+            <div class="xl:col-span-7 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col gap-4">
+              <div class="flex flex-wrap gap-2">
+                <button class="p25 px-3 py-1.5 rounded-lg text-xs font-semibold ${preset==='simply'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300'}" data-p="simply">Simply Supported (Default)</button>
+                <button class="p25 px-3 py-1.5 rounded-lg text-xs font-semibold ${preset==='fixed'?'bg-amber-500 text-slate-950':'bg-slate-800 text-slate-300'}" data-p="fixed">Fixed-End (factor=12)</button>
+                <button class="p25 px-3 py-1.5 rounded-lg text-xs font-semibold ${preset==='skip'?'bg-violet-500 text-white':'bg-slate-800 text-slate-300'}" data-p="skip">Skip Middle Default</button>
+                <button class="p25 px-3 py-1.5 rounded-lg text-xs font-semibold ${preset==='invalid'?'bg-rose-500 text-white':'bg-slate-800 text-slate-300'}" data-p="invalid">Invalid Order ✗</button>
+              </div>
+
+              <div class="bg-[#0b1120] rounded-xl border ${p.error?'border-rose-500/50 shake':'border-slate-800'} p-5 space-y-5 font-mono">
+                <div class="text-center">
+                  <div class="text-[11px] text-slate-400 uppercase mb-1">Function Call</div>
+                  <div class="inline-block px-4 py-2 rounded-xl bg-slate-900 border border-slate-700 text-sm text-sky-300">${p.call}</div>
+                </div>
+
+                ${!p.error ? `
+                  <div class="grid grid-cols-2 sm:grid-cols-${p.sockets.length} gap-3">
+                    ${p.sockets.map(s => {
+                      const badgeCls = s.mode === 'DEFAULT'
+                        ? 'bg-sky-500/20 text-sky-300 border-sky-500/40'
+                        : (s.mode === 'OVERRIDE' ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40');
+                      return `
+                        <div class="p-3 rounded-xl bg-slate-900 border border-slate-700 text-center">
+                          <div class="text-[10px] text-slate-400 truncate">${s.name}</div>
+                          <div class="text-lg font-bold text-white my-1">${s.val}</div>
+                          <span class="inline-block px-2 py-0.5 rounded text-[10px] border ${badgeCls}">${s.mode}</span>
+                        </div>`;
+                    }).join('')}
+                  </div>
+                ` : ''}
+
+                <div class="p-3 rounded-xl text-center text-sm font-bold ${p.error?'bg-rose-500/20 text-rose-300 border border-rose-500/40':'bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'}">
+                  ${p.result}
+                </div>
+              </div>
+            </div>
+
+            <div class="xl:col-span-5 rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 flex flex-col">
+              <div class="text-xs font-mono uppercase tracking-wider text-sky-400 font-semibold mb-3">Function Definitions</div>
+              <div id="code25" class="bg-[#0b1120] rounded-xl border border-slate-800 py-3 overflow-x-auto flex-1">
+                ${renderCodePanel(codeDef, p.fn==='beam_moment'?1:4)}
+              </div>
+            </div>
+          </div>
+        `;
+        document.querySelectorAll('.p25').forEach(b => b.onclick = () => { preset = b.dataset.p; renderUI(); });
+      }
+      renderUI();
+    }
+
+    // =========================================================================
+    // MODULE 2-6: LECTURE 2 CAPSTONE WORKBENCH (4 Tabs)
+    // =========================================================================
+    function mountMod2_6() {
+      const ws = document.getElementById('interactiveWorkspace');
+      let tab = 'hvac';
+      let bugFixed = false;
+      let area = 12, ceil = 3.0, occ = 1, light = 10, equip = 15;
+
+      function renderUI() {
+        clearAnimations();
+        const peopleLoad = occ * 75;
+        const lightLoad = area * light;
+        const equipLoad = area * equip;
+        const volLoad = area * ceil * 2.5;
+        const totalLoad = peopleLoad + lightLoad + equipLoad + volLoad;
+
+        ws.innerHTML = `
+          <div class="rounded-2xl bg-[#111827] border border-slate-800 p-4 sm:p-5 space-y-5">
+            <div class="flex flex-wrap gap-2">
+              <button class="t26 px-3 py-1.5 rounded-lg text-xs font-semibold ${tab==='sensor'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300'}" data-t="sensor">1. Sensor ID Parser</button>
+              <button class="t26 px-3 py-1.5 rounded-lg text-xs font-semibold ${tab==='debug'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300'}" data-t="debug">2. Unit-Bug Debugger</button>
+              <button class="t26 px-3 py-1.5 rounded-lg text-xs font-semibold ${tab==='units'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300'}" data-t="units">3. Unit Conversion Library</button>
+              <button class="t26 px-3 py-1.5 rounded-lg text-xs font-semibold ${tab==='hvac'?'bg-sky-500 text-slate-950':'bg-slate-800 text-slate-300'}" data-t="hvac">4. HVAC Load Calculator</button>
+            </div>
+
+            ${tab==='sensor' ? `
+              <div class="bg-[#0b1120] rounded-xl border border-slate-800 p-5 font-mono text-xs sm:text-sm space-y-4 text-center">
+                <div class="text-slate-400">Dissecting <code class="text-sky-300">"MBC-7"</code> via indexing & rebuilding next ID:</div>
+                <div class="flex flex-wrap items-center justify-center gap-3">
+                  <span class="px-3 py-2 rounded-lg bg-sky-500/20 border border-sky-400 text-sky-300">site_code = s[0]+s[1]+s[2] → "MBC"</span>
+                  <span class="px-3 py-2 rounded-lg bg-amber-500/20 border border-amber-400 text-amber-300">next_unit = int(s[-1]) + 1 → 8</span>
+                  <span class="px-3 py-2 rounded-lg bg-emerald-500/20 border border-emerald-400 text-emerald-300 font-bold">next_id = "MBC-8"</span>
+                </div>
+              </div>
+            ` : tab==='debug' ? `
+              <div class="bg-[#0b1120] rounded-xl border border-slate-800 p-5 space-y-4 font-mono text-xs">
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <div class="text-sm font-bold text-white">calculate_flow_rate(506.7 cm², 2.1 m/s)</div>
+                    <div class="text-slate-400 mt-0.5">Toggle the fix to convert cm² → m² (divide by 10,000)</div>
+                  </div>
+                  <button id="b26Fix" class="px-4 py-2 rounded-xl font-bold text-xs ${bugFixed?'bg-emerald-500 text-slate-950':'bg-rose-500 text-white'}">${bugFixed ? '✓ Bug Fixed (cm² → m²)' : 'Fix Unit Bug'}</button>
+                </div>
+                <div class="p-4 rounded-xl bg-black/60 border ${bugFixed?'border-emerald-500/40':'border-rose-500/40'} space-y-1">
+                  <div class="text-slate-400">Debug -- area input: ${bugFixed ? '0.05067 m²' : '506.7 cm² (MISMATCH!)'}</div>
+                  <div class="text-slate-400">Debug -- velocity:   2.1 m/s</div>
+                  <div class="text-base font-bold mt-2 ${bugFixed?'text-emerald-400':'text-rose-400'}">Flow rate: ${bugFixed ? '0.1064 m³/s ✓' : '1064.07 (10,000× TOO HIGH!)'}</div>
+                </div>
+              </div>
+            ` : tab==='units' ? `
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-4 font-mono">
+                <div class="p-4 rounded-xl bg-[#0b1120] border border-slate-800 text-center">
+                  <div class="text-xs text-sky-400">psi_to_pa(145.0)</div>
+                  <div class="text-2xl font-bold text-white my-2">999,740 Pa</div>
+                  <div class="text-[11px] text-slate-400">145.0 * 6894.76</div>
+                </div>
+                <div class="p-4 rounded-xl bg-[#0b1120] border border-slate-800 text-center">
+                  <div class="text-xs text-amber-400">rpm_to_rad_s(3600)</div>
+                  <div class="text-2xl font-bold text-white my-2">376.99 rad/s</div>
+                  <div class="text-[11px] text-slate-400">3600 * (2π / 60)</div>
+                </div>
+                <div class="p-4 rounded-xl bg-[#0b1120] border border-slate-800 text-center">
+                  <div class="text-xs text-rose-400">fahrenheit_to_celsius(650)</div>
+                  <div class="text-2xl font-bold text-white my-2">343.3 °C</div>
+                  <div class="text-[11px] text-slate-400">(650 - 32) * 5/9</div>
+                </div>
+              </div>
+            ` : `
+              <div class="space-y-4">
+                <div class="flex flex-wrap gap-2">
+                  <button class="hPreset px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono text-sky-300" data-p="office">Private Office (12 m²)</button>
+                  <button class="hPreset px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono text-amber-300" data-p="conf">Conference Room (50 m²)</button>
+                  <button class="hPreset px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-mono text-rose-300" data-p="server">Server Room (20 m²)</button>
+                </div>
+                <!-- Stacked Thermal Bar -->
+                <div class="bg-[#0b1120] p-4 rounded-xl border border-slate-800 space-y-3">
+                  <div class="flex justify-between items-baseline font-mono">
+                    <span class="text-xs text-slate-400">Total Cooling Load</span>
+                    <span class="text-2xl font-extrabold text-emerald-400">${totalLoad.toLocaleString(undefined, {maximumFractionDigits:0})} W</span>
+                  </div>
+                  <div class="w-full h-8 rounded-lg overflow-hidden flex bg-slate-900">
+                    <div style="width:${(peopleLoad/totalLoad)*100}%" class="bg-sky-500 transition-all duration-300" title="People"></div>
+                    <div style="width:${(lightLoad/totalLoad)*100}%" class="bg-amber-400 transition-all duration-300" title="Lighting"></div>
+                    <div style="width:${(equipLoad/totalLoad)*100}%" class="bg-rose-500 transition-all duration-300" title="Equipment"></div>
+                    <div style="width:${(volLoad/totalLoad)*100}%" class="bg-violet-500 transition-all duration-300" title="Volume"></div>
+                  </div>
+                  <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px] font-mono">
+                    <span class="text-sky-400">■ People: ${peopleLoad.toFixed(0)} W</span>
+                    <span class="text-amber-300">■ Lighting: ${lightLoad.toFixed(0)} W</span>
+                    <span class="text-rose-400">■ Equip: ${equipLoad.toFixed(0)} W</span>
+                    <span class="text-violet-400">■ Volume: ${volLoad.toFixed(0)} W</span>
+                  </div>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-[#0b1120] p-3.5 rounded-xl border border-slate-800 font-mono text-xs">
+                  <div>
+                    <div class="flex justify-between mb-1"><span class="text-slate-400">floor_area</span><span class="text-sky-400">${area} m²</span></div>
+                    <input id="hArea" type="range" min="10" max="80" value="${area}" class="w-full" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between mb-1"><span class="text-slate-400">occupants</span><span class="text-amber-400">${occ}</span></div>
+                    <input id="hOcc" type="range" min="0" max="30" value="${occ}" class="w-full" />
+                  </div>
+                  <div>
+                    <div class="flex justify-between mb-1"><span class="text-slate-400">equip_density</span><span class="text-rose-400">${equip} W/m²</span></div>
+                    <input id="hEquip" type="range" min="10" max="500" step="5" value="${equip}" class="w-full" />
+                  </div>
+                </div>
+              </div>
+            `}
+          </div>
+        `;
+
+        document.querySelectorAll('.t26').forEach(b => b.onclick = () => { tab = b.dataset.t; renderUI(); });
+        if (tab === 'debug') {
+          document.getElementById('b26Fix').onclick = () => { bugFixed = !bugFixed; renderUI(); };
+        }
+        if (tab === 'hvac') {
+          document.getElementById('hArea').oninput = e => { area = parseFloat(e.target.value); renderUI(); };
+          document.getElementById('hOcc').oninput = e => { occ = parseInt(e.target.value, 10); renderUI(); };
+          document.getElementById('hEquip').oninput = e => { equip = parseFloat(e.target.value); renderUI(); };
+          document.querySelectorAll('.hPreset').forEach(b => b.onclick = () => {
+            if (b.dataset.p === 'office') { area = 12; ceil = 3.0; occ = 1; light = 10; equip = 15; }
+            else if (b.dataset.p === 'conf') { area = 50; ceil = 4.0; occ = 20; light = 14; equip = 15; }
+            else { area = 20; ceil = 3.0; occ = 0; light = 10; equip = 500; }
+            renderUI();
+          });
+        }
+      }
+      renderUI();
+    }
+
+    // =========================================================================
+    // 6. INITIALIZE APPLICATION ON LOAD
+    // =========================================================================
+    window.addEventListener('load', () => {
+      renderSidebar();
+      updateProgressUI();
+      renderModule(MODULES[0]);
+    });
+  </script>
+
+<!-- Back to Course Hub button -->
+<style>
+  .hub-back-btn {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 9999;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 8px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transition: background 0.15s, transform 0.15s;
+  }
+  .hub-back-btn:hover {
+    background: rgba(30, 41, 59, 0.98);
+    color: #7dd3fc;
+    transform: translateY(-1px);
+  }
+</style>
+<a href="index.html" class="hub-back-btn" title="Return to Engineering 10 Course Hub">← Course Hub</a>
+
+</body>
+</html>

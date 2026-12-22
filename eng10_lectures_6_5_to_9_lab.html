@@ -1,0 +1,1582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering 10: Python Animated Lab — Lectures 6.5–9</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #0f172a;
+      --border: #1e293b;
+      --border-hi: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #38bdf8;
+      --amber: #fbbf24;
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --violet: #a78bfa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+      background-size: 32px 32px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 4px; }
+
+    /* Shell */
+    .app-shell { display: flex; min-height: 100vh; }
+    .mobile-bar {
+      display: none;
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 17, 32, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      align-items: center; justify-content: space-between;
+    }
+    .sidebar-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.6); z-index: 45;
+    }
+    .sidebar {
+      width: 286px; flex-shrink: 0;
+      background: rgba(13, 20, 37, 0.97);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh;
+      z-index: 50; transition: transform 0.2s ease;
+    }
+    .sidebar-head { padding: 18px 18px 14px; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-weight: 800; color: #fff; font-size: 13px;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+    }
+    .brand h1 { font-size: 14px; font-weight: 800; color: #fff; }
+    .brand p { font-size: 11px; color: var(--cyan); font-family: var(--mono); }
+    .prog-wrap { margin-top: 12px; }
+    .prog-row { display: flex; justify-content: space-between; font-size: 11px; font-family: var(--mono); margin-bottom: 5px; }
+    .prog-track { height: 7px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--emerald)); transition: width 0.4s ease; }
+
+    .sidebar-nav { flex: 1; overflow-y: auto; padding: 12px; }
+    .nav-group { margin-bottom: 14px; }
+    .nav-group-title {
+      font-size: 10px; font-family: var(--mono); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim);
+      padding: 0 8px 6px;
+    }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent;
+      border: 1px solid transparent; border-radius: 10px;
+      padding: 9px 10px; margin-bottom: 4px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      color: var(--text); transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: rgba(30, 41, 59, 0.65); }
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.42);
+      color: #bae6fd;
+    }
+    .nav-btn .t { font-size: 12px; font-weight: 600; }
+    .nav-btn .f { font-size: 10px; font-family: var(--mono); color: var(--dim); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-hi); flex-shrink: 0; }
+    .dot.active { background: var(--cyan); }
+    .check-badge {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(52, 211, 153, 0.2); color: var(--emerald);
+      font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    .main-stage { flex: 1; min-width: 0; padding: 24px; max-width: 1300px; margin: 0 auto; width: 100%; }
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+    .inner-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
+    }
+    .split-grid { display: grid; grid-template-columns: 7fr 5fr; gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .flex-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .flex-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+    /* Typography & Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 99px; font-size: 11px; font-family: var(--mono); font-weight: 600;
+      border: 1px solid var(--border-hi); background: rgba(30, 41, 59, 0.7); color: var(--text);
+    }
+    .badge-cyan { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.38); color: var(--cyan); }
+    .badge-amber { background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.38); color: var(--amber); }
+    .badge-emerald { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.38); color: var(--emerald); }
+    .badge-rose { background: rgba(251, 113, 133, 0.14); border-color: rgba(251, 113, 133, 0.38); color: var(--rose); }
+    .badge-violet { background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.38); color: var(--violet); }
+
+    h2.mod-title { font-size: 21px; font-weight: 800; color: #fff; margin: 6px 0 10px; }
+    .sec-label { font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--cyan); font-weight: 700; margin-bottom: 10px; }
+
+    /* Buttons & Inputs */
+    .btn {
+      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border-hi); background: #1e293b; color: var(--text);
+      cursor: pointer; transition: all 0.15s ease; font-family: var(--sans);
+    }
+    .btn:hover { background: #293548; }
+    .btn-mono { font-family: var(--mono); }
+    .btn-primary { background: var(--cyan); color: #082f49; border-color: var(--cyan); font-weight: 700; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-amber { background: rgba(251, 191, 36, 0.18); color: #fde68a; border-color: rgba(251, 191, 36, 0.45); }
+    .btn-emerald { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.45); }
+    .btn-rose { background: rgba(251, 113, 133, 0.18); color: #fda4af; border-color: rgba(251, 113, 133, 0.45); }
+    .btn-violet { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.45); }
+
+    input[type="text"], input[type="number"], select {
+      background: var(--bg); border: 1px solid var(--border-hi); color: #fff;
+      border-radius: 8px; padding: 7px 10px; font-family: var(--mono); font-size: 13px;
+      outline: none; width: 100%;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--cyan); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+
+    /* Code Panel */
+    .code-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 0; overflow-x: auto;
+      font-family: var(--mono); font-size: 12px; line-height: 1.65;
+    }
+    .code-line {
+      display: flex; gap: 12px; padding: 1px 12px;
+      border-left: 3px solid transparent; transition: background 0.18s;
+    }
+    .code-line.active { background: rgba(56, 189, 248, 0.14); border-left-color: var(--cyan); }
+    .code-line.err { background: rgba(251, 113, 133, 0.18); border-left-color: var(--rose); }
+    .ln { color: #475569; width: 20px; text-align: right; user-select: none; flex-shrink: 0; }
+    .kw { color: #c084fc; font-weight: 600; }
+    .fn { color: #7dd3fc; }
+    .str { color: #6ee7b7; }
+    .num { color: #fde68a; }
+    .cmt { color: #64748b; font-style: italic; }
+
+    /* Pitfalls & Self-Check */
+    .pitfall-box {
+      background: rgba(136, 19, 55, 0.16); border: 1px solid rgba(251, 113, 133, 0.32);
+      border-radius: 14px; padding: 15px 18px;
+    }
+    .pitfall-box ul { margin-left: 18px; font-size: 13px; color: #cbd5e1; display: flex; flex-direction: column; gap: 6px; }
+    .pitfall-box code, .self-check code {
+      font-family: var(--mono); font-size: 12px; background: rgba(15, 23, 42, 0.85);
+      padding: 1px 5px; border-radius: 4px; color: #7dd3fc;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.38s ease; }
+
+    canvas { display: block; width: 100%; border-radius: 10px; }
+
+    @media (max-width: 1060px) {
+      .split-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 860px) {
+      .mobile-bar { display: flex; }
+      .sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-backdrop.open { display: block; }
+      .main-stage { padding: 14px; }
+      .grid-3, .grid-4, .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Mobile Header -->
+  <header class="mobile-bar">
+    <div class="flex-row">
+      <button id="menuBtn" class="btn btn-mono" aria-label="Menu">☰</button>
+      <div>
+        <div style="font-size:13px;font-weight:800;color:#fff">ENG 10 · Lectures 6.5–9</div>
+        <div id="mobTopic" style="font-size:11px;font-family:var(--mono);color:var(--muted)">6-5-if-time</div>
+      </div>
+    </div>
+    <span id="mobProg" class="badge badge-emerald">0/8</span>
+  </header>
+
+  <div class="app-shell">
+    <div id="backdrop" class="sidebar-backdrop"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-head">
+        <div class="brand">
+          <div class="brand-icon">&lt;/&gt;</div>
+          <div>
+            <h1>Engineering 10</h1>
+            <p>Lectures 6.5–9 Animated Lab</p>
+          </div>
+        </div>
+        <div class="prog-wrap">
+          <div class="prog-row">
+            <span style="color:var(--muted)">Lab Mastery</span>
+            <span id="progText" style="color:var(--emerald);font-weight:700">0 / 8 Solved</span>
+          </div>
+          <div class="prog-track"><div id="progFill" class="prog-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+      <nav id="sidebarNav" class="sidebar-nav"></nav>
+      <div style="padding:12px 16px;border-top:1px solid var(--border);font-size:11px;font-family:var(--mono);color:var(--dim);display:flex;justify-content:space-between;">
+        <span>Offline-Ready</span>
+        <span style="color:var(--cyan)">Zero CDNs</span>
+      </div>
+    </aside>
+
+    <!-- Main Stage -->
+    <main class="main-stage">
+      <div id="stage" class="stack"></div>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CORE STATE & UTILITIES
+    // =========================================================================
+    const app = {
+      currentId: '6-5',
+      done: JSON.parse(localStorage.getItem('eng10_l65_9_done') || '{}'),
+      rafs: [],
+      timers: []
+    };
+
+    function clearLoops() {
+      app.rafs.forEach(id => cancelAnimationFrame(id));
+      app.rafs = [];
+      app.timers.forEach(id => clearInterval(id));
+      app.timers = [];
+    }
+
+    function startRAF(fn) {
+      let alive = true;
+      function tick(ts) {
+        if (!alive) return;
+        fn(ts);
+        app.rafs.push(requestAnimationFrame(tick));
+      }
+      app.rafs.push(requestAnimationFrame(tick));
+      return () => { alive = false; };
+    }
+
+    function setupCanvas(canvas, h = 230) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(280, canvas.parentElement.getBoundingClientRect().width - 2);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.height = h + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function hlPy(line) {
+      const esc = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const idx = esc.indexOf('#');
+      let c = idx >= 0 ? esc.slice(0, idx) : esc;
+      const cmt = idx >= 0 ? `<span class="cmt">${esc.slice(idx)}</span>` : '';
+      c = c.replace(/(f?"[^"]*"|f?'[^']*')/g, '<span class="str">$1</span>');
+      c = c.replace(/\b(def|return|import|from|for|in|not|if|else|elif|while|break|continue|del|pass|with|as|try|except|finally|raise|None|True|False|and|or|is)\b/g, '<span class="kw">$1</span>');
+      c = c.replace(/\b(print|len|min|max|sum|sorted|range|enumerate|zip|type|list|tuple|dict|set|open|next|float|int|str|repr|Counter)\b(?=\()/g, '<span class="fn">$1</span>');
+      c = c.replace(/\b(\d+\.?\d*)\b/g, '<span class="num">$1</span>');
+      return c + cmt;
+    }
+
+    function renderCode(lines, active = -1, err = -1) {
+      return lines.map((l, i) => {
+        const n = i + 1;
+        const cls = n === err ? 'code-line err' : (n === active ? 'code-line active' : 'code-line');
+        return `<div class="${cls}" data-ln="${n}"><span class="ln">${n}</span><span style="white-space:pre">${hlPy(l)}</span></div>`;
+      }).join('');
+    }
+
+    function markDone(id) {
+      app.done[id] = true;
+      localStorage.setItem('eng10_l65_9_done', JSON.stringify(app.done));
+      renderSidebar();
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const n = Object.keys(app.done).length;
+      document.getElementById('progText').textContent = `${n} / ${MODULES.length} Solved`;
+      document.getElementById('progFill').style.width = `${(n / MODULES.length) * 100}%`;
+      document.getElementById('mobProg').textContent = `${n}/${MODULES.length}`;
+    }
+
+    // =========================================================================
+    // 8 MODULE DEFINITIONS
+    // =========================================================================
+    const MODULES = [
+      {
+        id: '6-5', group: 'Lecture 6 · Capstone', file: '6-5-if-time.ipynb', short: 'Loop Applications',
+        title: 'Lecture 6 Engineering Capstone: Loop Applications',
+        objectives: ['Beam reactions via zip()', 'Symmetric distance matrix', 'Pass/fail comprehensions & IR thermal scan'],
+        pitfalls: [
+          '<strong>Always check statics equilibrium:</strong> <code>R1 + R2</code> must equal <code>sum(loads)</code>.',
+          '<strong>Distance matrix sanity checks:</strong> The diagonal is always <code>0.00</code> and <code>d(A,B) == d(B,A)</code>.',
+          '<strong>Flattening 2D lists:</strong> <code>[t for row in thermal for t in row]</code> reads outer loop first, inner loop second.'
+        ],
+        check: {
+          title: 'Self-Check: Beam Reactions & IR Thermal Scan',
+          prompt: '1) For the beam with <code>loads = [5, 8, 3, 6]</code> kN at <code>positions = [1.0, 2.5, 4.0, 5.5]</code> m on span <code>L = 6.0</code> m, what is the right reaction <code>R2</code> (kN, 2 dec)?<br>2) In the 4×5 IR thermal scan, how many cells exceed the <code>85.0 °C</code> limit?',
+          fields: [
+            { id: 'r2', label: 'Reaction R2 (kN)', placeholder: 'e.g. 11.67', expected: 11.67, tol: 0.05 },
+            { id: 'over', label: 'Cells > 85.0 °C', placeholder: 'int', expected: 2, tol: 0 }
+          ],
+          steps: [
+            '<code>moment_sum = 5*1 + 8*2.5 + 3*4 + 6*5.5 = 5 + 20 + 12 + 33 = 70.0 kN·m</code>.',
+            '<code>R2 = 70.0 / 6.0 = 11.67 kN</code> (and <code>R1 = 22.0 - 11.67 = 10.33 kN</code>).',
+            'Only <code>88.1 °C</code> at (1,2) and <code>91.7 °C</code> at (2,2) exceed 85.0 °C → <strong>2</strong> cells.'
+          ]
+        }
+      },
+      {
+        id: '7-1', group: 'Lecture 7 · Strings', file: '7-1-strings-methods.ipynb', short: 'String Methods',
+        title: 'String Methods: Cleaning, Splitting, and Searching Text',
+        objectives: ['.strip(), .upper(), .lower(), .title()', '.split() vs .join() & .partition()', '.find() (0 vs -1) & log parsing'],
+        pitfalls: [
+          '<strong>Strings are immutable:</strong> <code>s.strip()</code> returns a new string — you must assign <code>s = s.strip()</code>.',
+          '<strong><code>.find()</code> returning <code>0</code> means FOUND at index 0:</strong> Not found is <code>-1</code>! Never write <code>if s.find("x"):</code>.',
+          '<strong><code>sep.join(list)</code>:</strong> The separator owns the method, not the list (<code>["a","b"].join("-")</code> is an <code>AttributeError</code>).'
+        ],
+        check: {
+          title: 'Self-Check: String Methods & .split()',
+          prompt: '1) What does <code>"  Hello  ".strip().lower()</code> return?<br>2) Given <code>row = "22.3,1.05,OK"</code>, what does <code>row.split(",")[2]</code> return?',
+          fields: [
+            { id: 's1', label: '"  Hello  ".strip().lower()', placeholder: 'text', expectedStr: 'hello' },
+            { id: 's2', label: 'row.split(",")[2]', placeholder: 'text', expectedStr: 'OK' }
+          ],
+          steps: [
+            '<code>.strip()</code> removes surrounding spaces → <code>"Hello"</code>; <code>.lower()</code> lowercases it → <strong>"hello"</strong>.',
+            '<code>row.split(",")</code> gives <code>["22.3", "1.05", "OK"]</code>, so index <code>[2]</code> is <strong>"OK"</strong>.'
+          ]
+        }
+      },
+      {
+        id: '8-1', group: 'Lecture 8 · Files & Errors', file: '8-1-file-io.ipynb', short: 'File I/O (with)',
+        title: 'Reading and Writing Text Files with with Blocks',
+        objectives: ['Modes "r", "w" (erases!), "a"', '.read(), .readlines(), for line in f', 'Pointer EOF, next(f) & missing \\n'],
+        pitfalls: [
+          '<strong><code>"w"</code> mode erases existing files immediately!</strong> Use <code>"a"</code> to append without losing data.',
+          '<strong><code>.write()</code> does NOT add <code>\\n</code>:</strong> You must include <code>\\n</code> yourself or lines glue together.',
+          '<strong>Every line from a file is a <code>str</code>:</strong> Strip and convert with <code>float()</code> or <code>int()</code> before math.'
+        ],
+        check: {
+          title: 'Self-Check: Write Mode & File Pointer',
+          prompt: '1) A file has 100 lines. You open it with <code>open("data.txt", "w")</code> and write 10 lines. How many lines are in the file afterward?<br>2) After <code>f.read()</code> reads to the end of a file, what does a second <code>f.read()</code> return (write <code>""</code>)?',
+          fields: [
+            { id: 'f1', label: 'Lines after "w" + 10 writes', placeholder: 'int', expected: 10 },
+            { id: 'f2', label: 'Second f.read() result', placeholder: '""', expectedAny: ['""', "''", 'empty', 'empty string'] }
+          ],
+          steps: [
+            '<code>"w"</code> mode truncates the 100 existing lines to 0 before writing, leaving exactly <strong>10</strong> lines.',
+            'Once the file pointer reaches EOF, subsequent <code>.read()</code> calls return the empty string <strong>""</strong>.'
+          ]
+        }
+      },
+      {
+        id: '8-2', group: 'Lecture 8 · Files & Errors', file: '8-2-try-except.ipynb', short: 'try / except',
+        title: 'Catching Errors So Your Program Keeps Running',
+        objectives: ['try / except / else / finally flow', 'Loop resilience on messy data', 'Specific exceptions & raise'],
+        pitfalls: [
+          '<strong>Never use bare <code>except:</code></strong> — it swallows <code>KeyboardInterrupt</code> (Ctrl-C) and hides typos.',
+          '<strong><code>finally</code> ALWAYS runs:</strong> Even if <code>try</code> or <code>except</code> executes a <code>return</code> statement!',
+          '<strong>Keep <code>try</code> blocks small:</strong> Wrap only the risky line(s) so you know exactly what failed.'
+        ],
+        check: {
+          title: 'Self-Check: Handling Blank & Header Rows',
+          prompt: 'A loop parses CSV lines with <code>float(parts[1])</code>. What exception does a header row like <code>"sensor,value"</code> raise, and what exception does a blank line (<code>parts = []</code>) raise?',
+          fields: [
+            { id: 'e1', label: 'Header row float("value")', placeholder: 'e.g. ValueError', expectedStr: 'ValueError' },
+            { id: 'e2', label: 'Blank line parts[1]', placeholder: 'e.g. IndexError', expectedStr: 'IndexError' }
+          ],
+          steps: [
+            '<code>float("value")</code> gets a string that cannot be parsed as a number → <strong>ValueError</strong>.',
+            'On a blank line, <code>parts</code> is empty, so accessing <code>parts[1]</code> raises <strong>IndexError</strong>.'
+          ]
+        }
+      },
+      {
+        id: '9-1', group: 'Lecture 9 · Collections', file: '9-1-dictionaries.ipynb', short: 'Dictionaries (dict)',
+        title: 'Key -> Value Lookups with dict',
+        objectives: ['{k: v}, d[k]=v, del d[k]', 'd.get(k, default) vs KeyError', 'Tally idiom & .items()/.setdefault()'],
+        pitfalls: [
+          '<strong><code>in</code> checks KEYS, not values:</strong> <code>1.03 in calibration</code> is <code>False</code>.',
+          '<strong>Missing key in brackets crashes:</strong> <code>d["missing"]</code> raises <code>KeyError</code>; use <code>d.get()</code> for safe fallback.',
+          '<strong>Lists cannot be keys:</strong> Keys must be hashable (strings, numbers, tuples).'
+        ],
+        check: {
+          title: 'Self-Check: Safe Lookup & Parallel Lists',
+          prompt: '1) What does <code>d.get("x")</code> return when <code>"x"</code> is not in <code>d</code>?<br>2) What built-in expression combines two parallel lists <code>names</code> and <code>ages</code> into a dict? (e.g. <code>dict(zip(names, ages))</code>)',
+          fields: [
+            { id: 'd1', label: 'd.get("x") when missing', placeholder: 'None', expectedStr: 'None' },
+            { id: 'd2', label: 'Two lists -> dict expression', placeholder: 'dict(zip(...))', expectedAny: ['dict(zip(names,ages))', 'dict(zip(names, ages))'] }
+          ],
+          steps: [
+            '<code>d.get("x")</code> returns <strong>None</strong> (or a custom default if passed as the 2nd argument) without raising <code>KeyError</code>.',
+            '<code>dict(zip(names, ages))</code> pairs up the lists and builds the dictionary in one expression.'
+          ]
+        }
+      },
+      {
+        id: '9-2', group: 'Lecture 9 · Collections', file: '9-2-sets.ipynb', short: 'Sets (set)',
+        title: 'Unique Collections and Set Operations',
+        objectives: ['Venn ops: & | - ^', 'set() vs {} & .remove() vs .discard()', 'O(1) hash lookup vs O(n) list scan'],
+        pitfalls: [
+          '<strong><code>{}</code> is an empty <code>dict</code>, NOT a set!</strong> Always use <code>set()</code> for an empty set.',
+          '<strong>Sets are unordered:</strong> Wrap in <code>sorted(s)</code> whenever displaying or comparing reproducibly.',
+          '<strong><code>.remove()</code> raises <code>KeyError</code> if absent;</strong> <code>.discard()</code> is silent.'
+        ],
+        check: {
+          title: 'Self-Check: Empty Set Trap & Difference',
+          prompt: '1) If you write <code>s = {}</code> and then <code>s.add("hello")</code>, what error is raised?<br>2) Given two sets <code>a</code> and <code>b</code>, what single expression returns items in <code>a</code> but NOT in <code>b</code>?',
+          fields: [
+            { id: 'e1', label: 'Error from {}.add()', placeholder: 'AttributeError', expectedStr: 'AttributeError' },
+            { id: 'e2', label: 'In a but not in b', placeholder: 'a - b', expectedAny: ['a-b', 'a - b', 'a.difference(b)'] }
+          ],
+          steps: [
+            '<code>{}</code> creates a <code>dict</code>, which has no <code>.add()</code> method → <strong>AttributeError</strong>.',
+            'Set difference is <strong>a - b</strong> (or <code>a.difference(b)</code>).'
+          ]
+        }
+      },
+      {
+        id: '9-3', group: 'Lecture 9 · Collections', file: '9-3-collections-compared.ipynb', short: 'Collections Compared',
+        title: 'Picking Between list, dict, and set — and Conversions',
+        objectives: ['Same data: list vs set vs dict', 'Refactoring 4 code smells', 'Conversions & collections.Counter'],
+        pitfalls: [
+          '<strong>Defaulting to lists for everything:</strong> Checking <code>x in big_list</code> inside a loop is O(n²); convert to a <code>set</code> first!',
+          '<strong><code>set(lst)</code> loses order:</strong> Use <code>list(dict.fromkeys(lst))</code> to deduplicate while preserving first-seen order.',
+          '<strong><code>Counter</code> returns <code>0</code> for missing keys:</strong> Regular dicts still raise <code>KeyError</code>.'
+        ],
+        check: {
+          title: 'Self-Check: Picking the Right Structure',
+          prompt: '1) You have two sets of sensor IDs: <code>seen</code> and <code>approved</code>. What single operator gives sensors in BOTH?<br>2) In <code>tally = Counter(["yes", "no", "yes"])</code>, what does <code>tally["maybe"]</code> return?',
+          fields: [
+            { id: 'c1', label: 'Intersection operator', placeholder: '&', expectedAny: ['&', 'seen&approved', 'seen & approved'] },
+            { id: 'c2', label: 'tally["maybe"]', placeholder: 'int', expected: 0 }
+          ],
+          steps: [
+            'The intersection operator <strong>&</strong> (<code>seen & approved</code>) returns items present in both sets.',
+            '<code>Counter</code> treats unseen keys as having count <strong>0</strong> instead of raising <code>KeyError</code>.'
+          ]
+        }
+      },
+      {
+        id: '9-4', group: 'Lecture 9 · Capstone', file: '9-4-if-time.ipynb', short: 'Set Coverage Fleet',
+        title: 'Lecture 9 Capstone: Sensor Fleet Coverage & Outliers',
+        objectives: ['Single-pass dual set building', 'seen - failed (never failed)', 'expected - seen (missing sensors)'],
+        pitfalls: [
+          '<strong>Order of difference matters:</strong> <code>expected - seen</code> finds missing sensors; <code>seen - expected</code> finds unexpected/rogue sensors!',
+          '<strong>Always initialize empty sets with <code>set()</code>:</strong> Never <code>{}</code>.'
+        ],
+        check: {
+          title: 'Self-Check: Fleet Coverage Set Math',
+          prompt: 'From the 7-reading fleet log (with <code>expected = {"ENV-3A", "ENV-3B", "ENV-3C", "ENV-3D", "ENV-3E"}</code>), which sensor is in <code>expected - seen_sensors</code> (missing), and how many sensors are in <code>seen_sensors - failed_sensors</code> (never failed)?',
+          fields: [
+            { id: 'm1', label: 'Missing sensor ID', placeholder: 'e.g. ENV-3E', expectedStr: 'ENV-3E' },
+            { id: 'm2', label: 'Count of never-failed sensors', placeholder: 'int', expected: 2 }
+          ],
+          steps: [
+            '<code>seen_sensors</code> contains 3A, 3B, 3C, 3D — so <strong>ENV-3E</strong> never reported.',
+            '<code>failed_sensors</code> contains 3A and 3B — so <code>seen - failed</code> is <code>{"ENV-3C", "ENV-3D"}</code> → <strong>2</strong> sensors.'
+          ]
+        }
+      }
+    ];
+
+    // =========================================================================
+    // NAVIGATION & SHELL
+    // =========================================================================
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNav');
+      const groups = [...new Set(MODULES.map(m => m.group))];
+      nav.innerHTML = groups.map(g => {
+        const items = MODULES.filter(m => m.group === g);
+        return `<div class="nav-group">
+          <div class="nav-group-title">${g}</div>
+          ${items.map(m => {
+            const act = m.id === app.currentId;
+            const done = !!app.done[m.id];
+            return `<button class="nav-btn ${act ? 'active' : ''}" onclick="selectMod('${m.id}')">
+              <div><div class="t">${m.id} · ${m.short}</div><div class="f">${m.file}</div></div>
+              ${done ? '<span class="check-badge">✓</span>' : `<span class="dot ${act ? 'active' : ''}"></span>`}
+            </button>`;
+          }).join('')}
+        </div>`;
+      }).join('');
+    }
+
+    function selectMod(id) {
+      clearLoops();
+      app.currentId = id;
+      const m = MODULES.find(x => x.id === id);
+      document.getElementById('mobTopic').textContent = m.file;
+      closeDrawer();
+      renderSidebar();
+      renderModule(m);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    const sb = document.getElementById('sidebar');
+    const bd = document.getElementById('backdrop');
+    document.getElementById('menuBtn').onclick = () => { sb.classList.add('open'); bd.classList.add('open'); };
+    function closeDrawer() { sb.classList.remove('open'); bd.classList.remove('open'); }
+    bd.onclick = closeDrawer;
+
+    // =========================================================================
+    // SELF-CHECK COMPONENT
+    // =========================================================================
+    function buildCheckHTML(m) {
+      const c = m.check;
+      const done = !!app.done[m.id];
+      return `
+        <section class="card self-check" style="${done ? 'border-color:rgba(52,211,153,0.45)' : ''}">
+          <div class="flex-between" style="margin-bottom:8px">
+            <div class="flex-row">
+              <span class="badge badge-amber">Self-Check</span>
+              <h3 style="font-size:15px;font-weight:700;color:#fff">${c.title}</h3>
+            </div>
+            ${done ? '<span class="badge badge-emerald">✓ Completed</span>' : ''}
+          </div>
+          <p style="font-size:13.5px;color:#cbd5e1;margin-bottom:14px">${c.prompt}</p>
+          <div class="grid-${Math.min(c.fields.length, 3)}" style="margin-bottom:14px">
+            ${c.fields.map(f => `
+              <div>
+                <label style="display:block;font-size:11px;font-family:var(--mono);color:var(--muted);margin-bottom:4px">${f.label}</label>
+                <input id="chk_${f.id}" type="text" placeholder="${f.placeholder}" />
+              </div>`).join('')}
+          </div>
+          <div class="flex-row">
+            <button class="btn btn-primary" onclick="verifyCheck('${m.id}')">Check Answer</button>
+            <button class="btn" onclick="document.getElementById('chkSteps').style.display = document.getElementById('chkSteps').style.display==='block'?'none':'block'">Show Step-by-Step</button>
+            <span id="chkMsg" style="font-size:13px;font-weight:600"></span>
+          </div>
+          <div id="chkSteps" class="inner-box" style="display:none;margin-top:14px">
+            <div class="sec-label" style="margin-bottom:6px">Step-by-Step Solution</div>
+            <ul style="margin-left:18px;font-size:13px;color:#cbd5e1;display:flex;flex-direction:column;gap:5px">
+              ${c.steps.map(s => `<li>${s}</li>`).join('')}
+            </ul>
+          </div>
+        </section>`;
+    }
+
+    function verifyCheck(id) {
+      const m = MODULES.find(x => x.id === id);
+      let okAll = true;
+      m.check.fields.forEach(f => {
+        const el = document.getElementById('chk_' + f.id);
+        const raw = (el.value || '').trim();
+        let ok = false;
+        if (f.expectedAny) {
+          ok = f.expectedAny.some(ans => raw.replace(/\s+/g, '').toLowerCase() === ans.replace(/\s+/g, '').toLowerCase());
+        } else if (f.expectedStr !== undefined) {
+          ok = raw.replace(/^['"]|['"]$/g, '').toLowerCase() === f.expectedStr.toLowerCase();
+        } else {
+          const num = parseFloat(raw);
+          ok = !isNaN(num) && Math.abs(num - f.expected) <= (f.tol || 0.01);
+        }
+        el.style.borderColor = ok ? 'var(--emerald)' : 'var(--rose)';
+        if (!ok) okAll = false;
+      });
+      const msg = document.getElementById('chkMsg');
+      if (okAll) {
+        msg.style.color = 'var(--emerald)';
+        msg.textContent = '✓ Correct! Module marked complete.';
+        markDone(id);
+      } else {
+        msg.style.color = 'var(--rose)';
+        msg.textContent = '✗ Not quite — check highlighted inputs or view Step-by-Step.';
+      }
+    }
+
+    function renderModule(m) {
+      document.getElementById('stage').innerHTML = `
+        <header class="card">
+          <div class="flex-row">
+            <span class="badge badge-cyan">${m.file}</span>
+            <span class="badge">${m.group}</span>
+          </div>
+          <h2 class="mod-title">${m.title}</h2>
+          <div class="flex-row">${m.objectives.map(o => `<span class="badge">✦ ${o}</span>`).join('')}</div>
+        </header>
+        <div id="ws"></div>
+        <section class="pitfall-box">
+          <div class="sec-label" style="color:var(--rose)">⚠ Common Pitfalls</div>
+          <ul>${m.pitfalls.map(p => `<li>${p}</li>`).join('')}</ul>
+        </section>
+        ${buildCheckHTML(m)}
+      `;
+      ({
+        '6-5': mount6_5, '7-1': mount7_1, '8-1': mount8_1, '8-2': mount8_2,
+        '9-1': mount9_1, '9-2': mount9_2, '9-3': mount9_3, '9-4': mount9_4
+      })[m.id]();
+    }
+
+    // =========================================================================
+    // 6-5: LOOP APPLICATIONS (4-TAB CAPSTONE WORKBENCH)
+    // =========================================================================
+    function mount6_5() {
+      const ws = document.getElementById('ws');
+      let tab = 'beam';
+      const loads = [5.0, 8.0, 3.0, 6.0], pos = [1.0, 2.5, 4.0, 5.5], L = 6.0;
+      let bStep = 0, bPlay = false;
+
+      const pts = [['A', 0, 0], ['B', 3, 4], ['C', 6, 0], ['D', 3, -2]];
+      let dStep = 0, dPlay = false;
+
+      const strengths = [418.2, 412.0, 421.5, 410.8, 417.0, 425.3, 409.5, 419.0, 422.7, 413.5, 416.1, 414.9];
+      let specMin = 415.0;
+
+      const thermal = [
+        [62.1, 64.8, 70.2, 68.7, 63.4],
+        [65.3, 78.5, 88.1, 79.0, 66.2],
+        [67.0, 80.4, 91.7, 82.3, 67.9],
+        [63.8, 69.5, 75.0, 71.6, 64.5]
+      ];
+      let tFlat = false;
+
+      function draw() {
+        clearLoops();
+        const mSum = loads.slice(0, bStep + 1).reduce((s, p, i) => s + p * pos[i], 0);
+        const lSum = loads.slice(0, bStep + 1).reduce((s, p) => s + p, 0);
+        const R2 = mSum / L, R1 = lSum - R2;
+
+        const passed = strengths.filter(s => s >= specMin);
+        const failed = strengths.filter(s => s < specMin);
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='beam'?'btn-primary':''}" id="t65b">1. Beam Reactions (zip)</button>
+                <button class="btn ${tab==='dist'?'btn-primary':''}" id="t65d">2. Distance Matrix</button>
+                <button class="btn ${tab==='tally'?'btn-primary':''}" id="t65p">3. Pass/Fail Tally</button>
+                <button class="btn ${tab==='ir'?'btn-primary':''}" id="t65i">4. IR Thermal Scan</button>
+              </div>
+              ${tab === 'beam' ? `
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="b65Play">${bPlay ? 'Pause' : 'Play'}</button>
+                  <button class="btn" id="b65Step">Step Load (${bStep+1}/4) →</button>
+                  <button class="btn" id="b65Rst">Reset</button>
+                </div>
+                <div class="inner-box"><canvas id="c65b"></canvas></div>
+                <div class="grid-3 inner-box" style="font-family:var(--mono);font-size:12px;text-align:center">
+                  <div><div style="color:var(--muted)">moment_sum</div><strong style="color:var(--amber)">${mSum.toFixed(1)} kN·m</strong></div>
+                  <div><div style="color:var(--muted)">R1 (left)</div><strong style="color:var(--emerald)">${R1.toFixed(2)} kN</strong></div>
+                  <div><div style="color:var(--muted)">R2 (right)</div><strong style="color:var(--cyan)">${R2.toFixed(2)} kN</strong></div>
+                </div>
+              ` : tab === 'dist' ? `
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="d65Play">${dPlay ? 'Pause' : 'Play'}</button>
+                  <button class="btn" id="d65Step">Step Pair (${dStep+1}/16) →</button>
+                  <button class="btn" id="d65Rst">Reset</button>
+                </div>
+                <div class="grid-2">
+                  <div class="inner-box"><canvas id="c65d"></canvas></div>
+                  <div class="inner-box" style="font-family:var(--mono);font-size:11px">
+                    <div style="display:grid;grid-template-columns:28px repeat(4,1fr);gap:4px;text-align:center">
+                      <div></div>${pts.map(p=>`<div style="color:var(--cyan)">${p[0]}</div>`).join('')}
+                      ${pts.map((p1, r) => `
+                        <div style="color:var(--cyan)">${p1[0]}</div>
+                        ${pts.map((p2, c) => {
+                          const idx = r * 4 + c;
+                          const dist = Math.hypot(p2[1]-p1[1], p2[2]-p1[2]).toFixed(2);
+                          const vis = idx <= dStep;
+                          const cur = idx === dStep;
+                          return `<div style="padding:6px 2px;border-radius:5px;background:${cur?'rgba(56,189,248,0.3)':(r===c&&vis?'rgba(52,211,153,0.16)':'#0f172a')};border:1px solid ${cur?'var(--cyan)':'var(--border)'};color:${vis?'#fff':'var(--dim)'}">${vis?dist:'·'}</div>`;
+                        }).join('')}
+                      `).join('')}
+                    </div>
+                  </div>
+                </div>
+              ` : tab === 'tally' ? `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-between" style="margin-bottom:6px"><span>Spec Threshold (MPa)</span><strong style="color:var(--amber)">${specMin.toFixed(1)} MPa</strong></div>
+                  <input id="sl65Spec" type="range" min="410" max="422" step="0.5" value="${specMin}" />
+                </div>
+                <div class="grid-2" style="font-family:var(--mono);font-size:12px">
+                  <div class="inner-box" style="border-color:rgba(52,211,153,0.45)">
+                    <div style="color:var(--emerald);font-weight:700;margin-bottom:6px">PASSED (${passed.length})</div>
+                    <div class="flex-row">${passed.map(v=>`<span class="badge badge-emerald">${v}</span>`).join('')}</div>
+                  </div>
+                  <div class="inner-box" style="border-color:rgba(251,113,133,0.45)">
+                    <div style="color:var(--rose);font-weight:700;margin-bottom:6px">FAILED (${failed.length})</div>
+                    <div class="flex-row">${failed.map(v=>`<span class="badge badge-rose">${v}</span>`).join('')}</div>
+                  </div>
+                </div>
+              ` : `
+                <div class="flex-between">
+                  <span style="font-size:12px;font-family:var(--mono);color:var(--muted)">Limit: 85.0 °C · Hotspot: (row 2, col 2) = 91.7 °C</span>
+                  <button class="btn btn-primary" id="b65Flat">${tFlat ? 'Show 4×5 Heatmap' : 'Flatten to 1D List'}</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:11.5px">
+                  ${!tFlat ? `
+                    <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:6px;text-align:center">
+                      ${thermal.map((row, r) => row.map((v, c) => {
+                        const isHot = r === 2 && c === 2;
+                        const over = v > 85.0;
+                        return `<div style="padding:10px 4px;border-radius:8px;background:${isHot?'rgba(251,113,133,0.35)':(over?'rgba(251,191,36,0.25)':'rgba(56,189,248,0.12)')};border:2px solid ${isHot?'var(--rose)':(over?'var(--amber)':'var(--border)')};color:#fff;font-weight:700">${v.toFixed(1)}°${isHot?' 🎯':''}</div>`;
+                      }).join('')).join('')}
+                    </div>
+                  ` : `
+                    <div style="color:var(--cyan);margin-bottom:6px">flat = [t for row in thermal for t in row] (20 values)</div>
+                    <div class="flex-row">${thermal.flat().map(v=>`<span class="badge ${v>85?'badge-rose':''}">${v}</span>`).join('')}</div>
+                  `}
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='beam' ? [
+                'L = 6.0',
+                'loads     = [5.0, 8.0, 3.0, 6.0]',
+                'positions = [1.0, 2.5, 4.0, 5.5]',
+                'for P, x in zip(loads, positions):',
+                '    moment_sum += P * x',
+                '    load_sum   += P',
+                'R2 = moment_sum / L',
+                'R1 = load_sum - R2'
+              ] : tab==='dist' ? [
+                'for n1, x1, y1 in points:',
+                '    for n2, x2, y2 in points:',
+                '        d = math.hypot(x2 - x1, y2 - y1)'
+              ] : tab==='tally' ? [
+                `passed = [s for s in strengths if s >= ${specMin}]`,
+                `failed = [s for s in strengths if s < ${specMin}]`,
+                `margin = [s - ${specMin} for s in strengths]`
+              ] : [
+                'flat    = [t for row in thermal for t in row]',
+                'hottest = max(flat)      # 91.7 at (2, 2)',
+                'n_over  = sum(1 for row in thermal',
+                '              for t in row if t > 85.0)'
+              ], tab==='beam'?5:2)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t65b').onclick = () => { tab = 'beam'; draw(); };
+        document.getElementById('t65d').onclick = () => { tab = 'dist'; draw(); };
+        document.getElementById('t65p').onclick = () => { tab = 'tally'; draw(); };
+        document.getElementById('t65i').onclick = () => { tab = 'ir'; draw(); };
+
+        if (tab === 'beam') {
+          document.getElementById('b65Step').onclick = () => { bStep = (bStep + 1) % 4; draw(); };
+          document.getElementById('b65Rst').onclick = () => { bPlay = false; bStep = 0; draw(); };
+          document.getElementById('b65Play').onclick = () => { bPlay = !bPlay; draw(); };
+          if (bPlay) app.timers.push(setInterval(() => { bStep = (bStep + 1) % 4; draw(); }, 1000));
+          const canvas = document.getElementById('c65b');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 185);
+            ctx.clearRect(0, 0, w, h);
+            const x0 = 40, x1 = w - 40, by = 105;
+            ctx.fillStyle = '#334155'; ctx.fillRect(x0, by - 5, x1 - x0, 10);
+            for (let i = 0; i <= bStep; i++) {
+              const px = x0 + (pos[i] / L) * (x1 - x0);
+              const cur = i === bStep;
+              ctx.strokeStyle = cur ? '#fbbf24' : '#38bdf8'; ctx.lineWidth = cur ? 3 : 2;
+              ctx.beginPath(); ctx.moveTo(px, by - 55); ctx.lineTo(px, by - 8); ctx.stroke();
+              ctx.fillStyle = cur ? '#fbbf24' : '#7dd3fc'; ctx.font = '700 11px monospace'; ctx.textAlign = 'center';
+              ctx.fillText(`${loads[i]}kN`, px, by - 62);
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+              ctx.fillText(`x=${pos[i]}m`, px, by + 22);
+            }
+            // Reaction arrows
+            ctx.fillStyle = '#34d399'; ctx.font = '700 11px monospace';
+            ctx.fillText(`↑ R1=${R1.toFixed(1)}`, x0 + 18, by + 48);
+            ctx.fillStyle = '#38bdf8';
+            ctx.fillText(`↑ R2=${R2.toFixed(1)}`, x1 - 18, by + 48);
+          });
+        } else if (tab === 'dist') {
+          document.getElementById('d65Step').onclick = () => { dStep = (dStep + 1) % 16; draw(); };
+          document.getElementById('d65Rst').onclick = () => { dPlay = false; dStep = 0; draw(); };
+          document.getElementById('d65Play').onclick = () => { dPlay = !dPlay; draw(); };
+          if (dPlay) app.timers.push(setInterval(() => { dStep = (dStep + 1) % 16; draw(); }, 500));
+          const canvas = document.getElementById('c65d');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 185);
+            ctx.clearRect(0, 0, w, h);
+            const toX = x => 30 + (x / 6) * (w - 60);
+            const toY = y => h - 45 - ((y + 2) / 6) * (h - 70);
+            const r = Math.floor(dStep / 4), c = dStep % 4;
+            ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(toX(pts[r][1]), toY(pts[r][2])); ctx.lineTo(toX(pts[c][1]), toY(pts[c][2])); ctx.stroke();
+            pts.forEach((p, i) => {
+              ctx.fillStyle = (i === r || i === c) ? '#38bdf8' : '#64748b';
+              ctx.beginPath(); ctx.arc(toX(p[1]), toY(p[2]), 6, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#fff'; ctx.font = '700 11px monospace';
+              ctx.fillText(p[0], toX(p[1]) + 9, toY(p[2]) + 4);
+            });
+          });
+        } else if (tab === 'tally') {
+          document.getElementById('sl65Spec').oninput = e => { specMin = +e.target.value; draw(); };
+        } else {
+          document.getElementById('b65Flat').onclick = () => { tFlat = !tFlat; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 7-1: STRING METHODS
+    // =========================================================================
+    function mount7_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'chain';
+      let cStep = 0; // 0: raw, 1: strip, 2: upper/lower/title
+      let caseOp = 'upper';
+      let spMode = 'auto'; // auto | space | hyphen
+      let findQ = 'Sample';
+      let logStep = 0;
+
+      function draw() {
+        clearLoops();
+        const raw = '  ENV-3a  ';
+        const stripped = raw.trim();
+        const cased = caseOp === 'upper' ? stripped.toUpperCase() : (caseOp === 'lower' ? stripped.toLowerCase() : 'Millbrook Creek Station');
+        const note = 'Sample S-12 failed inspection at station B';
+        const fIdx = note.indexOf(findQ);
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='chain'?'btn-primary':''}" id="t71c">1. Method Chaining</button>
+                <button class="btn ${tab==='split'?'btn-primary':''}" id="t71s">2. split() vs join()</button>
+                <button class="btn ${tab==='find'?'btn-primary':''}" id="t71f">3. find() & Predicates</button>
+                <button class="btn ${tab==='log'?'btn-primary':''}" id="t71l">4. Log Parser</button>
+              </div>
+              ${tab === 'chain' ? `
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="b71Step">Next Stage (${cStep}/2) →</button>
+                  <button class="btn btn-mono ${caseOp==='upper'?'btn-cyan':''}" id="opUp">.upper()</button>
+                  <button class="btn btn-mono ${caseOp==='lower'?'btn-cyan':''}" id="opLo">.lower()</button>
+                  <button class="btn btn-mono ${caseOp==='title'?'btn-cyan':''}" id="opTi">.title()</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:13px;display:flex;flex-direction:column;gap:10px">
+                  <div>Original <span class="badge">raw</span> (IMMUTABLE): <strong style="color:var(--amber)">"··ENV-3a··"</strong></div>
+                  ${cStep >= 1 ? `<div>After <span class="badge badge-cyan">.strip()</span>: <strong style="color:var(--cyan)">"${stripped}"</strong></div>` : ''}
+                  ${cStep >= 2 ? `<div>After <span class="badge badge-emerald">.${caseOp}()</span>: <strong style="color:var(--emerald)">"${cased}"</strong></div>` : ''}
+                </div>
+              ` : tab === 'split' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${spMode==='auto'?'btn-primary':''}" id="spAuto">"  hi  there  ".split()</button>
+                  <button class="btn btn-mono ${spMode==='space'?'btn-rose':''}" id="spSpace">"  hi  there  ".split(" ")</button>
+                  <button class="btn btn-mono ${spMode==='hyphen'?'btn-emerald':''}" id="spHyp">"ENV-3A-7".split("-") + join</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12.5px">
+                  ${spMode === 'auto' ? `<div style="color:var(--emerald)">['hi', 'there']  <span style="color:var(--muted)">(collapses runs of spaces!)</span></div>` :
+                    spMode === 'space' ? `<div style="color:var(--rose)">['', '', 'hi', '', 'there', '', '']  <span style="color:var(--muted)">(splits on EVERY single space!)</span></div>` :
+                    `<div style="color:var(--cyan)">parts = ['ENV', '3A', '7']</div><div style="color:var(--emerald);margin-top:6px">" | ".join(parts) → "ENV | 3A | 7"</div>`}
+                </div>
+              ` : tab === 'find' ? `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--muted);margin-bottom:8px">note = "${note}"</div>
+                  <div class="flex-row" style="margin-bottom:10px">
+                    <button class="btn btn-mono" onclick="setFQ('Sample')">find('Sample') [0!]</button>
+                    <button class="btn btn-mono" onclick="setFQ('station')">find('station')</button>
+                    <button class="btn btn-mono" onclick="setFQ('pressure')">find('pressure') [-1]</button>
+                  </div>
+                  <div style="padding:10px;border-radius:8px;background:#020617;color:${fIdx===0?'var(--amber)':(fIdx>0?'var(--emerald)':'var(--rose)')}">
+                    note.find('${findQ}') → <strong>${fIdx}</strong>
+                    ${fIdx === 0 ? ' ⚠ Found at index 0! Remember: 0 is falsy in Python, so check != -1!' : (fIdx === -1 ? ' (Not found sentinel)' : ' (Found!)')}
+                  </div>
+                </div>
+              ` : `
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="b71Log">Step Pipeline (${logStep}/3) →</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;display:flex;flex-direction:column;gap:8px">
+                  <div style="color:var(--muted)">Raw: " 2026-09-14 08:15:42 | sensor=ENV-3A | reading=22.34 | status=OK "</div>
+                  ${logStep >= 1 ? `<div style="color:var(--cyan)">1. .strip() → outer spaces removed</div>` : ''}
+                  ${logStep >= 2 ? `<div style="color:var(--amber)">2. .split("|") → 4 clean field strings</div>` : ''}
+                  ${logStep >= 3 ? `<div style="color:var(--emerald)">3. .partition("=") → timestamp: 2026-09-14 08:15:42 · sensor: ENV-3A · reading: 22.34 · status: OK</div>` : ''}
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='log' ? [
+                'clean  = log_line.strip()',
+                'fields = [f.strip() for f in clean.split("|")]',
+                'for f in fields:',
+                '    key, sep, val = f.partition("=")'
+              ] : [
+                'raw = "  ENV-3a  "',
+                `res = raw.strip().${caseOp}()`,
+                'parts = "ENV-3A-7".split("-")',
+                'pretty = " | ".join(parts)',
+                `idx = note.find("${findQ}")   # ${fIdx}`
+              ], tab==='log' ? Math.max(1, logStep) : (tab==='chain'?2:(tab==='split'?3:5)))}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t71c').onclick = () => { tab = 'chain'; draw(); };
+        document.getElementById('t71s').onclick = () => { tab = 'split'; draw(); };
+        document.getElementById('t71f').onclick = () => { tab = 'find'; draw(); };
+        document.getElementById('t71l').onclick = () => { tab = 'log'; draw(); };
+        if (tab === 'chain') {
+          document.getElementById('b71Step').onclick = () => { cStep = (cStep + 1) % 3; draw(); };
+          document.getElementById('opUp').onclick = () => { caseOp = 'upper'; cStep = 2; draw(); };
+          document.getElementById('opLo').onclick = () => { caseOp = 'lower'; cStep = 2; draw(); };
+          document.getElementById('opTi').onclick = () => { caseOp = 'title'; cStep = 2; draw(); };
+        } else if (tab === 'split') {
+          document.getElementById('spAuto').onclick = () => { spMode = 'auto'; draw(); };
+          document.getElementById('spSpace').onclick = () => { spMode = 'space'; draw(); };
+          document.getElementById('spHyp').onclick = () => { spMode = 'hyphen'; draw(); };
+        } else if (tab === 'find') {
+          window.setFQ = q => { findQ = q; draw(); };
+        } else {
+          document.getElementById('b71Log').onclick = () => { logStep = (logStep + 1) % 4; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 8-1: FILE I/O (WITH BLOCKS)
+    // =========================================================================
+    function mount8_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'disk';
+      let mode = 'w'; // w | a | r
+      let lines = ['2026-09-21 08:00 ENV-3A 22.4\\n', '2026-09-21 08:15 ENV-3B 23.1\\n', '2026-09-21 08:30 ENV-3A 22.6\\n'];
+      let closedErr = false;
+      let readOp = 'for'; // read | readlines | for | eof
+      let sumStep = 0;
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='disk'?'btn-primary':''}" id="t81d">1. Virtual Disk & Modes</button>
+                <button class="btn ${tab==='read'?'btn-primary':''}" id="t81r">2. 3 Readers & EOF</button>
+                <button class="btn ${tab==='nl'?'btn-primary':''}" id="t81n">3. Missing \\n Pitfall</button>
+                <button class="btn ${tab==='sum'?'btn-primary':''}" id="t81s">4. Log Summarizer</button>
+              </div>
+              ${tab === 'disk' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${mode==='w'?'btn-rose':''}" id="mW">open(..., "w") [ERASES!]</button>
+                  <button class="btn btn-mono ${mode==='a'?'btn-emerald':''}" id="mA">open(..., "a") [APPEND]</button>
+                  <button class="btn btn-mono ${mode==='r'?'btn-cyan':''}" id="mR">open(..., "r") [READ]</button>
+                  <button class="btn btn-mono btn-amber" id="bClosed">Write After with</button>
+                </div>
+                <div class="inner-box ${closedErr?'shake':''}" style="font-family:var(--mono);font-size:12px;border-color:${closedErr?'var(--rose)':(mode==='w'?'var(--rose)':'var(--border)')}">
+                  <div class="flex-between" style="margin-bottom:8px">
+                    <span style="color:var(--cyan)">sensor_log.txt (${lines.length} lines)</span>
+                    <span class="badge ${closedErr?'badge-rose':'badge-emerald'}">${closedErr ? 'CLOSED → ValueError!' : 'with block auto-closes'}</span>
+                  </div>
+                  ${lines.map((l, i) => `<div style="color:#cbd5e1">${i+1}: ${l}</div>`).join('')}
+                  ${closedErr ? '<div style="color:var(--rose);margin-top:8px">ValueError: I/O operation on closed file.</div>' : ''}
+                </div>
+              ` : tab === 'read' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${readOp==='read'?'btn-primary':''}" id="rRead">.read()</button>
+                  <button class="btn btn-mono ${readOp==='readlines'?'btn-primary':''}" id="rLines">.readlines()</button>
+                  <button class="btn btn-mono ${readOp==='for'?'btn-primary':''}" id="rFor">for line in f:</button>
+                  <button class="btn btn-mono ${readOp==='eof'?'btn-amber':''}" id="rEof">2nd .read() / next(f)</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;color:var(--emerald)">
+                  ${readOp === 'read' ? `Returns ONE big str:<br>'2026-09-21 08:00 ENV-3A 22.4\\n2026-09-21 08:15...'` :
+                    readOp === 'readlines' ? `Returns list[str] (keeps \\n):<br>['...22.4\\n', '...23.1\\n', '...22.6\\n']` :
+                    readOp === 'for' ? `Streams 1 line at a time (low memory — DEFAULT choice!)` :
+                    `Pointer is at EOF → second f.read() returns '' (empty string)!<br>Use next(f) before the loop to skip a CSV header.`}
+                </div>
+              ` : tab === 'nl' ? `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;display:flex;flex-direction:column;gap:8px">
+                  <div style="color:var(--amber)">f.write("bob,75")  # NO \\n at end!</div>
+                  <div style="color:var(--cyan)">print("written with print", file=f)</div>
+                  <div style="padding:8px;border-radius:8px;background:rgba(251,113,133,0.16);border:1px solid var(--rose);color:#fda4af">
+                    Resulting line on disk: <strong>bob,75written with print\\n</strong>
+                  </div>
+                </div>
+              ` : `
+                <div class="flex-row"><button class="btn btn-primary" id="b81Sum">Step Line (${sumStep+1}/4) →</button></div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  ${(() => {
+                    const vals = [22.4, 23.1, 22.6, 23.4];
+                    const cur = vals.slice(0, sumStep + 1);
+                    const mean = cur.reduce((a,b)=>a+b,0) / cur.length;
+                    const hi = cur.filter(v => v > 23.0).length;
+                    return `<div>Current reading: <strong style="color:var(--cyan)">float("${vals[sumStep]}") = ${vals[sumStep]}</strong></div>
+                            <div style="margin-top:6px;color:var(--emerald)">Mean so far: ${mean.toFixed(2)} °C · Above 23.0 °C: ${hi}</div>`;
+                  })()}
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode([
+                `with open("sensor_log.txt", "${mode}") as f:`,
+                '    for line in f:',
+                '        parts = line.split()',
+                '        reading = float(parts[3])',
+                '# f is automatically closed here!'
+              ], closedErr ? -1 : 2, closedErr ? 5 : -1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t81d').onclick = () => { tab = 'disk'; draw(); };
+        document.getElementById('t81r').onclick = () => { tab = 'read'; draw(); };
+        document.getElementById('t81n').onclick = () => { tab = 'nl'; draw(); };
+        document.getElementById('t81s').onclick = () => { tab = 'sum'; draw(); };
+        if (tab === 'disk') {
+          document.getElementById('mW').onclick = () => { mode = 'w'; closedErr = false; lines = ['2026-09-21 08:00 ENV-3A 22.4\\n']; draw(); };
+          document.getElementById('mA').onclick = () => { mode = 'a'; closedErr = false; lines.push('2026-09-21 08:45 ENV-3B 23.4\\n'); draw(); };
+          document.getElementById('mR').onclick = () => { mode = 'r'; closedErr = false; draw(); };
+          document.getElementById('bClosed').onclick = () => { closedErr = true; draw(); };
+        } else if (tab === 'read') {
+          document.getElementById('rRead').onclick = () => { readOp = 'read'; draw(); };
+          document.getElementById('rLines').onclick = () => { readOp = 'readlines'; draw(); };
+          document.getElementById('rFor').onclick = () => { readOp = 'for'; draw(); };
+          document.getElementById('rEof').onclick = () => { readOp = 'eof'; draw(); };
+        } else if (tab === 'sum') {
+          document.getElementById('b81Sum').onclick = () => { sumStep = (sumStep + 1) % 4; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 8-2: TRY / EXCEPT ERROR HANDLING
+    // =========================================================================
+    function mount8_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'flow';
+      let flowInput = '5'; // '5' | 'xyz'
+      let rawIdx = 0, rawPlay = false;
+      const raws = ['22.4', '23.1', 'ERR', '  21.9 ', '', 'x99', '20.0'];
+      let divCase = 'ok'; // ok | zero | type
+
+      function draw() {
+        clearLoops();
+        const isOk = flowInput === '5';
+        const curRaw = raws[rawIdx];
+        const parsed = curRaw.trim() !== '' && !isNaN(Number(curRaw));
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='flow'?'btn-primary':''}" id="t82f">1. try/except/else/finally</button>
+                <button class="btn ${tab==='loop'?'btn-primary':''}" id="t82l">2. Loop Resilience</button>
+                <button class="btn ${tab==='div'?'btn-primary':''}" id="t82d">3. safe_divide() Clauses</button>
+              </div>
+              ${tab === 'flow' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${isOk?'btn-emerald':''}" id="fOk">parse("5") [Valid]</button>
+                  <button class="btn btn-mono ${!isOk?'btn-rose':''}" id="fBad">parse("xyz") [ValueError]</button>
+                </div>
+                <div class="grid-4" style="font-family:var(--mono);font-size:11.5px;text-align:center">
+                  <div class="inner-box" style="border-color:var(--cyan)"><div style="color:var(--cyan);font-weight:700">1. try</div><div>int("${flowInput}")</div></div>
+                  <div class="inner-box" style="border-color:${!isOk?'var(--rose)':'var(--border)'};opacity:${!isOk?1:0.35}"><div style="color:var(--rose);font-weight:700">2. except</div><div>prints "bad"</div></div>
+                  <div class="inner-box" style="border-color:${isOk?'var(--emerald)':'var(--border)'};opacity:${isOk?1:0.35}"><div style="color:var(--emerald);font-weight:700">2. else</div><div>prints "ok: 5"</div></div>
+                  <div class="inner-box" style="border-color:var(--amber)"><div style="color:var(--amber);font-weight:700">3. finally</div><div>ALWAYS runs!</div></div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;color:var(--amber)">
+                  Note: Even with <code>return int(s)</code> inside <code>try</code>, <code>finally</code> executes BEFORE the value is returned!
+                </div>
+              ` : tab === 'loop' ? `
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="b82Play">${rawPlay?'Pause':'Play'}</button>
+                  <button class="btn" id="b82Step">Step (${rawIdx+1}/${raws.length}) →</button>
+                  <button class="btn" id="b82Rst">Reset</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-row" style="margin-bottom:10px">
+                    ${raws.map((r, i) => `<span class="badge ${i===rawIdx?(parsed?'badge-emerald':'badge-rose'):''}">"${r}"</span>`).join('')}
+                  </div>
+                  <div style="color:${parsed?'var(--emerald)':'var(--rose)'}">
+                    float("${curRaw}") → ${parsed ? `OK! Appended ${Number(curRaw)} to good[]` : 'ValueError caught! Skipped safely — loop continues!'}
+                  </div>
+                </div>
+              ` : `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${divCase==='ok'?'btn-emerald':''}" id="dOk">safe_divide(10, 2)</button>
+                  <button class="btn btn-mono ${divCase==='zero'?'btn-amber':''}" id="dZero">safe_divide(10, 0)</button>
+                  <button class="btn btn-mono ${divCase==='type'?'btn-rose':''}" id="dType">safe_divide(10, "x")</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:13px;text-align:center;color:${divCase==='ok'?'var(--emerald)':(divCase==='zero'?'var(--amber)':'var(--rose)')}">
+                  ${divCase==='ok' ? 'Returns 5.0 (Normal)' : divCase==='zero' ? 'ZeroDivisionError caught → returns float("inf")' : 'TypeError caught → returns None'}
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='flow' ? [
+                'try:',
+                `    n = int("${flowInput}")`,
+                'except ValueError:',
+                '    print("bad")',
+                'else:',
+                '    print("ok:", n)',
+                'finally:',
+                '    print("end")   # ALWAYS runs'
+              ] : [
+                'for raw in raw_readings:',
+                '    try:',
+                '        good.append(float(raw))',
+                '    except ValueError:',
+                '        bad += 1   # skip bad item'
+              ], tab==='flow'?(isOk?6:4):(parsed?3:5))}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t82f').onclick = () => { tab = 'flow'; rawPlay = false; draw(); };
+        document.getElementById('t82l').onclick = () => { tab = 'loop'; draw(); };
+        document.getElementById('t82d').onclick = () => { tab = 'div'; rawPlay = false; draw(); };
+        if (tab === 'flow') {
+          document.getElementById('fOk').onclick = () => { flowInput = '5'; draw(); };
+          document.getElementById('fBad').onclick = () => { flowInput = 'xyz'; draw(); };
+        } else if (tab === 'loop') {
+          document.getElementById('b82Step').onclick = () => { rawIdx = (rawIdx + 1) % raws.length; draw(); };
+          document.getElementById('b82Rst').onclick = () => { rawPlay = false; rawIdx = 0; draw(); };
+          document.getElementById('b82Play').onclick = () => { rawPlay = !rawPlay; draw(); };
+          if (rawPlay) app.timers.push(setInterval(() => { rawIdx = (rawIdx + 1) % raws.length; draw(); }, 800));
+        } else {
+          document.getElementById('dOk').onclick = () => { divCase = 'ok'; draw(); };
+          document.getElementById('dZero').onclick = () => { divCase = 'zero'; draw(); };
+          document.getElementById('dType').onclick = () => { divCase = 'type'; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 9-1: DICTIONARIES (DICT)
+    // =========================================================================
+    function mount9_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'bench';
+      let cal = { 'ENV-3A': 1.02, 'ENV-3B': 0.98, 'ENV-3C': 1.00, 'ENV-3D': 1.04 };
+      let msg = 'Ready — click an operation below.';
+      let isErr = false;
+      const log = [['ENV-3A','OK'],['ENV-3B','OK'],['ENV-3A','FAIL'],['ENV-3B','OK'],['ENV-3C','WARN'],['ENV-3A','FAIL'],['ENV-3B','OK']];
+      let tStep = 0, tPlay = false;
+
+      function draw() {
+        clearLoops();
+        const counts = {};
+        log.slice(0, tStep + 1).forEach(([, st]) => { counts[st] = (counts[st] || 0) + 1; });
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='bench'?'btn-primary':''}" id="t91b">1. Key → Value Bench</button>
+                <button class="btn ${tab==='tally'?'btn-primary':''}" id="t91t">2. Tally Pattern Stepper</button>
+              </div>
+              ${tab === 'bench' ? `
+                <div class="inner-box ${isErr?'shake':''}" style="font-family:var(--mono);font-size:12px;border-color:${isErr?'var(--rose)':'var(--border)'}">
+                  <div class="grid-2" style="margin-bottom:10px">
+                    ${Object.entries(cal).map(([k,v]) => `<div class="badge badge-cyan" style="justify-content:space-between;padding:6px 10px"><span>"${k}"</span><strong style="color:#fff">${v.toFixed(2)}</strong></div>`).join('')}
+                  </div>
+                  <div style="color:${isErr?'var(--rose)':'var(--emerald)'}">${msg}</div>
+                </div>
+                <div class="flex-row">
+                  <button class="btn btn-mono btn-emerald" id="bAdd">cal["ENV-3E"] = 0.97</button>
+                  <button class="btn btn-mono btn-cyan" id="bUpd">cal["ENV-3A"] = 1.03</button>
+                  <button class="btn btn-mono btn-amber" id="bDel">del cal["ENV-3D"]</button>
+                  <button class="btn btn-mono btn-rose" id="bKeyErr">cal["ENV-XX"] (KeyError)</button>
+                  <button class="btn btn-mono btn-violet" id="bGet">cal.get("ENV-XX", 1.00)</button>
+                  <button class="btn btn-mono" id="bIn">1.03 in cal?</button>
+                </div>
+              ` : `
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="b91Play">${tPlay?'Pause':'Play'}</button>
+                  <button class="btn" id="b91Step">Step Log (${tStep+1}/${log.length}) →</button>
+                  <button class="btn" id="b91Rst">Reset</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--muted);margin-bottom:8px">Processing: (${log[tStep][0]}, <strong style="color:var(--cyan)">"${log[tStep][1]}"</strong>)</div>
+                  <div class="flex-row">${Object.entries(counts).map(([k,v])=>`<span class="badge badge-emerald" style="font-size:13px">"${k}": ${v}</span>`).join('')}</div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='bench' ? [
+                'calibration = {"ENV-3A": 1.02, "ENV-3B": 0.98}',
+                'calibration["ENV-3E"] = 0.97   # add/update',
+                'del calibration["ENV-3D"]      # delete',
+                'calibration.get("ENV-XX", 1.0) # safe default',
+                '# 1.03 in calibration -> False (checks KEYS!)'
+              ] : [
+                'counts = {}',
+                'for _sensor, status in log:',
+                '    counts[status] = counts.get(status, 0) + 1'
+              ], tab==='tally'?3:4, isErr?4:-1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t91b').onclick = () => { tab = 'bench'; tPlay = false; draw(); };
+        document.getElementById('t91t').onclick = () => { tab = 'tally'; draw(); };
+        if (tab === 'bench') {
+          document.getElementById('bAdd').onclick = () => { cal['ENV-3E'] = 0.97; isErr = false; msg = 'Added "ENV-3E": 0.97'; draw(); };
+          document.getElementById('bUpd').onclick = () => { cal['ENV-3A'] = 1.03; isErr = false; msg = 'Updated "ENV-3A" to 1.03'; draw(); };
+          document.getElementById('bDel').onclick = () => { delete cal['ENV-3D']; isErr = false; msg = 'Deleted "ENV-3D"'; draw(); };
+          document.getElementById('bKeyErr').onclick = () => { isErr = true; msg = 'KeyError: \'ENV-XX\' — missing key in brackets crashes!'; draw(); };
+          document.getElementById('bGet').onclick = () => { isErr = false; msg = 'cal.get("ENV-XX", 1.00) → 1.00 (safe fallback!)'; draw(); };
+          document.getElementById('bIn').onclick = () => { isErr = false; msg = '1.03 in calibration → False! (in checks KEYS, not values)'; draw(); };
+        } else {
+          document.getElementById('b91Step').onclick = () => { tStep = (tStep + 1) % log.length; draw(); };
+          document.getElementById('b91Rst').onclick = () => { tPlay = false; tStep = 0; draw(); };
+          document.getElementById('b91Play').onclick = () => { tPlay = !tPlay; draw(); };
+          if (tPlay) app.timers.push(setInterval(() => { tStep = (tStep + 1) % log.length; draw(); }, 750));
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 9-2: SETS (VENN DIAGRAM & O(1) SPEED RACE)
+    // =========================================================================
+    function mount9_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'venn';
+      let op = '&'; // & | | | - | b-a | ^
+      let racePos = 0, racing = false;
+
+      const ops = {
+        '&': { label: 'calibrated & seen_today', res: ['ENV-3A', 'ENV-3C'], desc: 'Intersection (in BOTH)' },
+        '|': { label: 'calibrated | seen_today', res: ['ENV-3A', 'ENV-3B', 'ENV-3C', 'ENV-3D', 'ENV-3E'], desc: 'Union (in EITHER)' },
+        '-': { label: 'calibrated - seen_today', res: ['ENV-3B', 'ENV-3D'], desc: 'Difference (in A, not B)' },
+        'b-a': { label: 'seen_today - calibrated', res: ['ENV-3E'], desc: 'Difference (in B, not A)' },
+        '^': { label: 'calibrated ^ seen_today', res: ['ENV-3B', 'ENV-3D', 'ENV-3E'], desc: 'Symmetric Diff (in EXACTLY ONE)' }
+      };
+
+      function draw() {
+        clearLoops();
+        const cur = ops[op];
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='venn'?'btn-primary':''}" id="t92v">1. Interactive Venn Diagram</button>
+                <button class="btn ${tab==='race'?'btn-primary':''}" id="t92r">2. O(n) List vs O(1) Set Race</button>
+              </div>
+              ${tab === 'venn' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${op==='&'?'btn-primary':''}" onclick="setVenn('&')">&amp; Intersection</button>
+                  <button class="btn btn-mono ${op==='|'?'btn-primary':''}" onclick="setVenn('|')">| Union</button>
+                  <button class="btn btn-mono ${op==='-'?'btn-primary':''}" onclick="setVenn('-')">A - B</button>
+                  <button class="btn btn-mono ${op==='b-a'?'btn-primary':''}" onclick="setVenn('b-a')">B - A</button>
+                  <button class="btn btn-mono ${op==='^'?'btn-primary':''}" onclick="setVenn('^')">^ Sym Diff</button>
+                </div>
+                <div class="inner-box"><canvas id="c92v"></canvas></div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--cyan)">sorted(${cur.label}) → <strong style="color:var(--emerald)">[${cur.res.map(x=>`"${x}"`).join(', ')}]</strong></div>
+                  <div style="color:var(--muted);margin-top:4px">${cur.desc} · Note: <code>set()</code> is empty set; <code>{}</code> is empty dict!</div>
+                </div>
+              ` : `
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="b92Race">Start Lookup Race</button>
+                </div>
+                <div class="inner-box"><canvas id="c92r"></canvas></div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode([
+                'calibrated = {"ENV-3A", "ENV-3B", "ENV-3C", "ENV-3D"}',
+                'seen_today = {"ENV-3A", "ENV-3C", "ENV-3E"}',
+                `result = sorted(${cur.label})`,
+                'empty_set = set()    # NOT {} (that is a dict!)',
+                's.discard("ENV-99")  # silent if absent'
+              ], 3)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t92v').onclick = () => { tab = 'venn'; racing = false; draw(); };
+        document.getElementById('t92r').onclick = () => { tab = 'race'; racePos = 0; racing = true; draw(); };
+        window.setVenn = o => { op = o; draw(); };
+
+        if (tab === 'venn') {
+          const canvas = document.getElementById('c92v');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 200);
+            ctx.clearRect(0, 0, w, h);
+            const cx1 = w / 2 - 58, cx2 = w / 2 + 58, cy = 104, r = 74;
+            const hiA = op === '|' || op === '-' || op === '^';
+            const hiB = op === '|' || op === 'b-a' || op === '^';
+            const hiMid = op === '&' || op === '|';
+
+            // Circle A
+            ctx.fillStyle = hiA ? 'rgba(56,189,248,0.28)' : 'rgba(30,41,59,0.45)';
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.arc(cx1, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+            // Circle B
+            ctx.fillStyle = hiB ? 'rgba(251,191,36,0.28)' : 'rgba(30,41,59,0.45)';
+            ctx.strokeStyle = '#fbbf24';
+            ctx.beginPath(); ctx.arc(cx2, cy, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+
+            // Intersection highlight
+            ctx.save();
+            ctx.beginPath(); ctx.arc(cx1, cy, r, 0, Math.PI * 2); ctx.clip();
+            ctx.fillStyle = hiMid ? 'rgba(52,211,153,0.48)' : 'rgba(11,17,32,0.75)';
+            ctx.beginPath(); ctx.arc(cx2, cy, r, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+
+            ctx.font = '700 11px monospace'; ctx.textAlign = 'center';
+            ctx.fillStyle = '#7dd3fc'; ctx.fillText('calibrated (A)', cx1 - 24, 18);
+            ctx.fillStyle = '#fde68a'; ctx.fillText('seen_today (B)', cx2 + 24, 18);
+            ctx.fillStyle = '#fff';
+            ctx.fillText('3B, 3D', cx1 - 30, cy + 4);
+            ctx.fillText('3A, 3C', w / 2, cy + 4);
+            ctx.fillText('3E', cx2 + 32, cy + 4);
+          });
+        } else {
+          document.getElementById('b92Race').onclick = () => { racePos = 0; racing = true; };
+          const canvas = document.getElementById('c92r');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 170);
+            ctx.clearRect(0, 0, w, h);
+            if (racing && racePos < 1) racePos = Math.min(1, racePos + 0.009);
+            ctx.font = '700 11px monospace'; ctx.fillStyle = '#94a3b8';
+            ctx.fillText('x in list  — O(n) linear scan', 16, 32);
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(16, 42, w - 32, 22);
+            ctx.fillStyle = '#fb7185'; ctx.fillRect(16, 42, (w - 32) * racePos, 22);
+
+            ctx.fillStyle = '#94a3b8';
+            ctx.fillText('x in set   — O(1) instant hash lookup!', 16, 102);
+            ctx.fillStyle = '#1e293b'; ctx.fillRect(16, 112, w - 32, 22);
+            ctx.fillStyle = '#34d399'; ctx.fillRect(16, 112, (w - 32) * (racePos > 0.04 ? 1 : 0), 22);
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 9-3: COLLECTIONS COMPARED
+    // =========================================================================
+    function mount9_3() {
+      const ws = document.getElementById('ws');
+      let tab = 'three';
+      let smellIdx = 0, refactored = false;
+      const smells = [
+        { name: 'Parallel Lists', bad: 'for i in range(len(names)):\n    print(names[i], ages[i])', good: 'person = dict(zip(names, ages))' },
+        { name: 'Manual Dedup', bad: 'for x in raw:\n    if x not in seen: seen.append(x)', good: 'unique = set(raw)  # or list(dict.fromkeys(raw))' },
+        { name: 'Nested Intersection', bad: 'for a in list1:\n    for b in list2:\n        if a == b: common.append(a)', good: 'common = set(list1) & set(list2)' },
+        { name: 'Long if/elif Dispatch', bad: 'if name=="alpha": return 1.02\nelif name=="beta": return 0.98', good: 'return factors[name]' }
+      ];
+
+      function draw() {
+        clearLoops();
+        const sm = smells[smellIdx];
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='three'?'btn-primary':''}" id="t93t">1. Same Data, 3 Ways</button>
+                <button class="btn ${tab==='smell'?'btn-primary':''}" id="t93s">2. Code Smell Refactorer</button>
+              </div>
+              ${tab === 'three' ? `
+                <div class="grid-3" style="font-family:var(--mono);font-size:11.5px">
+                  <div class="inner-box" style="border-color:var(--cyan)">
+                    <div style="color:var(--cyan);font-weight:700;margin-bottom:6px">LIST (order + dups)</div>
+                    <div>len = 9</div><div>[:3] = [22.4, 23.1, 22.4]</div><div>mean = 22.73</div>
+                  </div>
+                  <div class="inner-box" style="border-color:var(--amber)">
+                    <div style="color:var(--amber);font-weight:700;margin-bottom:6px">SET (unique + fast in)</div>
+                    <div>len = 4</div><div>{22.4, 22.6, 22.9, 23.1}</div><div>22.4 in s → True</div>
+                  </div>
+                  <div class="inner-box" style="border-color:var(--emerald)">
+                    <div style="color:var(--emerald);font-weight:700;margin-bottom:6px">DICT / Counter</div>
+                    <div>22.4 → 3</div><div>23.1 → 3</div><div>22.6 → 2 · 22.9 → 1</div>
+                  </div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;color:var(--emerald)">
+                  Order-preserving dedup: <code>list(dict.fromkeys([3, 1, 3, 2, 1]))</code> → <strong>[3, 1, 2]</strong>
+                </div>
+              ` : `
+                <div class="flex-row">
+                  ${smells.map((s,i)=>`<button class="btn ${smellIdx===i?'btn-primary':''}" onclick="pickSmell(${i})">${i+1}. ${s.name}</button>`).join('')}
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;border-color:${refactored?'var(--emerald)':'var(--rose)'}">
+                  <div class="flex-between" style="margin-bottom:8px">
+                    <span style="color:${refactored?'var(--emerald)':'var(--rose)'};font-weight:700">${refactored ? '✓ Idiomatic Python' : '✗ Code Smell'}</span>
+                    <button class="btn btn-primary" id="bRef">${refactored ? 'Show Smell' : 'Refactor →'}</button>
+                  </div>
+                  <pre style="white-space:pre-wrap;color:#fff">${refactored ? sm.good : sm.bad}</pre>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Counter & Conversions</div>
+              <div class="code-box">${renderCode([
+                'from collections import Counter',
+                'tally = Counter(votes)',
+                'tally.most_common(2)     # top 2 pairs',
+                'tally["never_seen"]      # 0 (no KeyError!)',
+                'list(dict.fromkeys(lst)) # dedup + keep order'
+              ], 2)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t93t').onclick = () => { tab = 'three'; draw(); };
+        document.getElementById('t93s').onclick = () => { tab = 'smell'; draw(); };
+        window.pickSmell = i => { smellIdx = i; refactored = false; draw(); };
+        const br = document.getElementById('bRef');
+        if (br) br.onclick = () => { refactored = !refactored; draw(); };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 9-4: SET COVERAGE & OUTLIERS (SENSOR FLEET DASHBOARD)
+    // =========================================================================
+    function mount9_4() {
+      const ws = document.getElementById('ws');
+      const readings = [
+        ['ENV-3A', 'OK'], ['ENV-3B', 'FAIL'], ['ENV-3A', 'OK'],
+        ['ENV-3C', 'WARN'], ['ENV-3B', 'FAIL'], ['ENV-3D', 'OK'], ['ENV-3A', 'FAIL']
+      ];
+      const expected = ['ENV-3A', 'ENV-3B', 'ENV-3C', 'ENV-3D', 'ENV-3E'];
+      let step = -1, playing = false;
+
+      function draw() {
+        clearLoops();
+        const seen = new Set(), failed = new Set();
+        for (let i = 0; i <= step; i++) {
+          seen.add(readings[i][0]);
+          if (readings[i][1] === 'FAIL') failed.add(readings[i][0]);
+        }
+        const neverFailed = [...seen].filter(x => !failed.has(x)).sort();
+        const missing = expected.filter(x => !seen.has(x));
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn btn-primary" id="b94Play">${playing?'Pause':'Play'}</button>
+                <button class="btn" id="b94Step">Step Reading (${step+1}/${readings.length}) →</button>
+                <button class="btn" id="b94Rst">Reset</button>
+              </div>
+              <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                <div style="color:var(--muted);margin-bottom:8px">5-Sensor Expected Fleet (ENV-3A to ENV-3E)</div>
+                <div class="grid-5" style="text-align:center">
+                  ${expected.map(id => {
+                    const isSeen = seen.has(id), isFail = failed.has(id);
+                    const bg = isFail ? 'rgba(251,113,133,0.22)' : (isSeen ? 'rgba(52,211,153,0.2)' : 'rgba(30,41,59,0.5)');
+                    const brd = isFail ? 'var(--rose)' : (isSeen ? 'var(--emerald)' : 'var(--amber)');
+                    const st = isFail ? 'FAILED' : (isSeen ? 'OK/WARN' : 'MISSING');
+                    return `<div style="padding:10px 4px;border-radius:9px;background:${bg};border:1.5px solid ${brd}">
+                      <div style="font-weight:700;color:#fff">${id}</div>
+                      <div style="font-size:10px;color:${brd};margin-top:3px">${st}</div>
+                    </div>`;
+                  }).join('')}
+                </div>
+              </div>
+              <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:12px">
+                <div><span style="color:var(--emerald)">seen - failed</span> (never failed):<br><strong>[${neverFailed.join(', ')}]</strong></div>
+                <div><span style="color:var(--amber)">expected - seen</span> (missing):<br><strong>[${missing.join(', ')}]</strong></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode([
+                'seen_sensors   = set()',
+                'failed_sensors = set()',
+                'for sensor, status in readings:',
+                '    seen_sensors.add(sensor)',
+                '    if status == "FAIL":',
+                '        failed_sensors.add(sensor)',
+                'never_failed = seen_sensors - failed_sensors',
+                'missing      = expected - seen_sensors'
+              ], step >= 0 ? (readings[step][1]==='FAIL'?6:4) : 1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('b94Step').onclick = () => { step = step >= readings.length - 1 ? 0 : step + 1; draw(); };
+        document.getElementById('b94Rst').onclick = () => { playing = false; step = -1; draw(); };
+        document.getElementById('b94Play').onclick = () => { playing = !playing; draw(); };
+        if (playing) app.timers.push(setInterval(() => { step = step >= readings.length - 1 ? 0 : step + 1; draw(); }, 700));
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener('load', () => {
+      renderSidebar();
+      updateProgress();
+      renderModule(MODULES[0]);
+    });
+  </script>
+
+<!-- Back to Course Hub button -->
+<style>
+  .hub-back-btn {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 9999;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 8px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transition: background 0.15s, transform 0.15s;
+  }
+  .hub-back-btn:hover {
+    background: rgba(30, 41, 59, 0.98);
+    color: #7dd3fc;
+    transform: translateY(-1px);
+  }
+</style>
+<a href="index.html" class="hub-back-btn" title="Return to Engineering 10 Course Hub">← Course Hub</a>
+
+</body>
+</html>

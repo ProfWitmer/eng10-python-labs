@@ -1,0 +1,1755 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering 10: Python Animated Lab — Lectures 10–12 (NumPy &amp; Matplotlib)</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --panel: #131e33;
+      --card: #0f172a;
+      --border: #1e2d4a;
+      --border-hi: #33486e;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --coral: #f87171;
+      --violet: #a78bfa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.05) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.05) 1px, transparent 1px);
+      background-size: 32px 32px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 4px; }
+
+    /* Shell */
+    .app-shell { display: flex; min-height: 100vh; }
+    .mobile-bar {
+      display: none;
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 18, 32, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      align-items: center; justify-content: space-between;
+    }
+    .sidebar-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.65); z-index: 45;
+    }
+    .sidebar {
+      width: 292px; flex-shrink: 0;
+      background: rgba(13, 21, 38, 0.98);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh;
+      z-index: 50; transition: transform 0.2s ease;
+    }
+    .sidebar-head { padding: 18px 18px 14px; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #34d399);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-weight: 800; color: #0b1220; font-size: 13px;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
+    }
+    .brand h1 { font-size: 14px; font-weight: 800; color: #fff; }
+    .brand p { font-size: 11px; color: var(--cyan); font-family: var(--mono); }
+    .prog-wrap { margin-top: 12px; }
+    .prog-row { display: flex; justify-content: space-between; font-size: 11px; font-family: var(--mono); margin-bottom: 5px; }
+    .prog-track { height: 7px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--emerald)); transition: width 0.4s ease; }
+
+    .sidebar-nav { flex: 1; overflow-y: auto; padding: 12px; }
+    .nav-group { margin-bottom: 14px; }
+    .nav-group-title {
+      font-size: 10px; font-family: var(--mono); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim);
+      padding: 0 8px 6px;
+    }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent;
+      border: 1px solid transparent; border-radius: 10px;
+      padding: 9px 10px; margin-bottom: 4px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      color: var(--text); transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: rgba(30, 45, 74, 0.65); }
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+    .nav-btn .t { font-size: 12px; font-weight: 600; }
+    .nav-btn .f { font-size: 10px; font-family: var(--mono); color: var(--dim); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-hi); flex-shrink: 0; }
+    .dot.active { background: var(--cyan); }
+    .check-badge {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(52, 211, 153, 0.22); color: var(--emerald);
+      font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    .main-stage { flex: 1; min-width: 0; padding: 24px; max-width: 1320px; margin: 0 auto; width: 100%; }
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    }
+    .inner-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
+    }
+    .split-grid { display: grid; grid-template-columns: 7fr 5fr; gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .grid-5 { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+    .flex-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .flex-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+    /* Typography & Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 99px; font-size: 11px; font-family: var(--mono); font-weight: 600;
+      border: 1px solid var(--border-hi); background: rgba(30, 45, 74, 0.7); color: var(--text);
+    }
+    .badge-cyan { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.4); color: var(--cyan); }
+    .badge-amber { background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.4); color: var(--amber); }
+    .badge-emerald { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.4); color: var(--emerald); }
+    .badge-coral { background: rgba(248, 113, 113, 0.14); border-color: rgba(248, 113, 113, 0.4); color: var(--coral); }
+    .badge-violet { background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.4); color: var(--violet); }
+
+    h2.mod-title { font-size: 21px; font-weight: 800; color: #fff; margin: 6px 0 10px; }
+    .sec-label { font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--cyan); font-weight: 700; margin-bottom: 10px; }
+
+    /* Buttons & Inputs */
+    .btn {
+      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border-hi); background: #1a2742; color: var(--text);
+      cursor: pointer; transition: all 0.15s ease; font-family: var(--sans);
+    }
+    .btn:hover { background: #243558; }
+    .btn-mono { font-family: var(--mono); }
+    .btn-primary { background: var(--cyan); color: #082f49; border-color: var(--cyan); font-weight: 700; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-amber { background: rgba(251, 191, 36, 0.18); color: #fde68a; border-color: rgba(251, 191, 36, 0.45); }
+    .btn-emerald { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.45); }
+    .btn-coral { background: rgba(248, 113, 113, 0.18); color: #fecaca; border-color: rgba(248, 113, 113, 0.45); }
+    .btn-violet { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.45); }
+
+    input[type="text"], input[type="number"], select {
+      background: var(--bg); border: 1px solid var(--border-hi); color: #fff;
+      border-radius: 8px; padding: 7px 10px; font-family: var(--mono); font-size: 13px;
+      outline: none; width: 100%;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--cyan); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+
+    /* Code Panel */
+    .code-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 0; overflow-x: auto;
+      font-family: var(--mono); font-size: 12px; line-height: 1.65;
+    }
+    .code-line {
+      display: flex; gap: 12px; padding: 1px 12px;
+      border-left: 3px solid transparent; transition: background 0.18s;
+    }
+    .code-line.active { background: rgba(56, 189, 248, 0.14); border-left-color: var(--cyan); }
+    .code-line.err { background: rgba(248, 113, 113, 0.18); border-left-color: var(--coral); }
+    .ln { color: #475569; width: 20px; text-align: right; user-select: none; flex-shrink: 0; }
+    .kw { color: #c084fc; font-weight: 600; }
+    .fn { color: #7dd3fc; }
+    .str { color: #6ee7b7; }
+    .num { color: #fde68a; }
+    .cmt { color: #64748b; font-style: italic; }
+
+    /* Pitfalls & Self-Check */
+    .pitfall-box {
+      background: rgba(127, 29, 29, 0.18); border: 1px solid rgba(248, 113, 113, 0.34);
+      border-radius: 14px; padding: 15px 18px;
+    }
+    .pitfall-box ul { margin-left: 18px; font-size: 13px; color: #cbd5e1; display: flex; flex-direction: column; gap: 6px; }
+    .pitfall-box code, .self-check code {
+      font-family: var(--mono); font-size: 12px; background: rgba(15, 23, 42, 0.85);
+      padding: 1px 5px; border-radius: 4px; color: #7dd3fc;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.38s ease; }
+
+    canvas { display: block; width: 100%; border-radius: 10px; }
+
+    @media (max-width: 1060px) {
+      .split-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 860px) {
+      .mobile-bar { display: flex; }
+      .sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-backdrop.open { display: block; }
+      .main-stage { padding: 14px; }
+      .grid-3, .grid-4, .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Mobile Header -->
+  <header class="mobile-bar">
+    <div class="flex-row">
+      <button id="menuBtn" class="btn btn-mono" aria-label="Menu">☰</button>
+      <div>
+        <div style="font-size:13px;font-weight:800;color:#fff">ENG 10 · Lectures 10–12</div>
+        <div id="mobTopic" style="font-size:11px;font-family:var(--mono);color:var(--muted)">10-1-numpy-arrays</div>
+      </div>
+    </div>
+    <span id="mobProg" class="badge badge-emerald">0/10</span>
+  </header>
+
+  <div class="app-shell">
+    <div id="backdrop" class="sidebar-backdrop"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-head">
+        <div class="brand">
+          <div class="brand-icon">np</div>
+          <div>
+            <h1>Engineering 10</h1>
+            <p>Lectures 10–12 · NumPy &amp; Plot</p>
+          </div>
+        </div>
+        <div class="prog-wrap">
+          <div class="prog-row">
+            <span style="color:var(--muted)">Lab Mastery</span>
+            <span id="progText" style="color:var(--emerald);font-weight:700">0 / 10 Solved</span>
+          </div>
+          <div class="prog-track"><div id="progFill" class="prog-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+      <nav id="sidebarNav" class="sidebar-nav"></nav>
+      <div style="padding:12px 16px;border-top:1px solid var(--border);font-size:11px;font-family:var(--mono);color:var(--dim);display:flex;justify-content:space-between;">
+        <span>Offline-Ready</span>
+        <span style="color:var(--cyan)">60fps Canvas</span>
+      </div>
+    </aside>
+
+    <!-- Main Stage -->
+    <main class="main-stage">
+      <div id="stage" class="stack"></div>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CORE STATE & UTILITIES
+    // =========================================================================
+    const app = {
+      currentId: '10-1',
+      done: JSON.parse(localStorage.getItem('eng10_l10_12_done') || '{}'),
+      rafs: [],
+      timers: []
+    };
+
+    function clearLoops() {
+      app.rafs.forEach(id => cancelAnimationFrame(id));
+      app.rafs = [];
+      app.timers.forEach(id => clearInterval(id));
+      app.timers = [];
+    }
+
+    function startRAF(fn) {
+      let alive = true;
+      function tick(ts) {
+        if (!alive) return;
+        fn(ts);
+        app.rafs.push(requestAnimationFrame(tick));
+      }
+      app.rafs.push(requestAnimationFrame(tick));
+      return () => { alive = false; };
+    }
+
+    function setupCanvas(canvas, h = 230) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(280, canvas.parentElement.getBoundingClientRect().width - 2);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.height = h + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function hlPy(line) {
+      const esc = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const idx = esc.indexOf('#');
+      let c = idx >= 0 ? esc.slice(0, idx) : esc;
+      const cmt = idx >= 0 ? `<span class="cmt">${esc.slice(idx)}</span>` : '';
+      c = c.replace(/(f?"[^"]*"|f?'[^']*')/g, '<span class="str">$1</span>');
+      c = c.replace(/\b(def|return|import|from|for|in|not|if|else|elif|while|break|continue|as|try|except|None|True|False|and|or)\b/g, '<span class="kw">$1</span>');
+      c = c.replace(/\b(print|len|divmod|round|range|array|zeros|ones|eye|arange|linspace|where|unravel_index|vstack|hstack|concatenate|nanmean|isnan|plot|scatter|bar|title|xlabel|ylabel|legend|grid|show|axhline|axvline|ylim|xlim|subplots)\b(?=\()/g, '<span class="fn">$1</span>');
+      c = c.replace(/\b(\d+\.?\d*)\b/g, '<span class="num">$1</span>');
+      return c + cmt;
+    }
+
+    function renderCode(lines, active = -1, err = -1) {
+      return lines.map((l, i) => {
+        const n = i + 1;
+        const cls = n === err ? 'code-line err' : (n === active ? 'code-line active' : 'code-line');
+        return `<div class="${cls}" data-ln="${n}"><span class="ln">${n}</span><span style="white-space:pre">${hlPy(l)}</span></div>`;
+      }).join('');
+    }
+
+    function markDone(id) {
+      app.done[id] = true;
+      localStorage.setItem('eng10_l10_12_done', JSON.stringify(app.done));
+      renderSidebar();
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const n = Object.keys(app.done).length;
+      document.getElementById('progText').textContent = `${n} / ${MODULES.length} Solved`;
+      document.getElementById('progFill').style.width = `${(n / MODULES.length) * 100}%`;
+      document.getElementById('mobProg').textContent = `${n}/${MODULES.length}`;
+    }
+
+    // =========================================================================
+    // 10 MODULE DEFINITIONS (LECTURES 10, 11, 12)
+    // =========================================================================
+    const MODULES = [
+      {
+        id: '10-1', group: 'Lecture 10 · NumPy Basics', file: '10-1-numpy-arrays.ipynb', short: 'NumPy Arrays',
+        title: 'NumPy Array Creation and Basic Operations',
+        objectives: ['.shape, .dtype, .size, .ndim', 'np.arange vs np.linspace', 'Element-wise math, broadcasting & reductions'],
+        pitfalls: [
+          '<strong><code>*</code> on a list vs array:</strong> <code>[1, 2] * 3</code> repeats the list; <code>np.array([1, 2]) * 3</code> multiplies every element.',
+          '<strong><code>np.arange</code> excludes stop:</strong> <code>np.arange(0, 1, 0.1)</code> stops at <code>0.9</code>. Use <code>np.linspace</code> when you need both endpoints.',
+          '<strong>Shape mismatch:</strong> Adding arrays of shape <code>(3,)</code> and <code>(2,)</code> raises <code>ValueError</code>.'
+        ],
+        check: {
+          title: 'Self-Check: arange vs linspace & argmax',
+          prompt: '1) Which function gives 100 evenly spaced points from 0 to 10 <strong>inclusive</strong> (<code>arange</code> or <code>linspace</code>)?<br>2) For <code>readings = np.array([22.4, 23.1, 22.6, 23.4, 22.9])</code>, what does <code>readings.argmax()</code> return?',
+          fields: [
+            { id: 'f1', label: 'Function name', placeholder: 'linspace', expectedStr: 'linspace' },
+            { id: 'f2', label: 'readings.argmax()', placeholder: 'int index', expected: 3 }
+          ],
+          steps: [
+            '<code>np.linspace(0, 10, 100)</code> is count-driven and includes both endpoints 0 and 10.',
+            'The largest value is <code>23.4</code>, which sits at index <strong>3</strong> (0-based).'
+          ]
+        }
+      },
+      {
+        id: '10-2', group: 'Lecture 10 · NumPy Basics', file: '10-2-numpy-slicing.ipynb', short: 'Slicing & Masks',
+        title: 'Slicing, Boolean Indexing, and Filtering',
+        objectives: ['Slices are views (not copies)', 'Boolean masks: &, |, ~ with ()', 'arr[mask], mask.sum(), np.where & np.nan'],
+        pitfalls: [
+          '<strong>Slices are VIEWS:</strong> Editing <code>s = arr[:2]; s[0] = 99.9</code> mutates <code>arr</code>! Call <code>.copy()</code> for independence.',
+          '<strong>Use <code>&amp;</code> and <code>|</code> with parentheses:</strong> Never <code>and</code>/<code>or</code> on arrays.',
+          '<strong><code>np.nan == np.nan</code> is <code>False</code>:</strong> Use <code>np.isnan(arr)</code> and <code>np.nanmean(arr)</code>.'
+        ],
+        check: {
+          title: 'Self-Check: View Mutation & Mask Operators',
+          prompt: '1) After <code>arr = np.array([10, 20, 30, 40, 50]); s = arr[:3]; s[0] = 0</code>, what is <code>arr[0]</code>?<br>2) What symbol replaces <code>and</code> when combining two NumPy Boolean masks?',
+          fields: [
+            { id: 'f1', label: 'arr[0] after editing view', placeholder: 'int', expected: 0 },
+            { id: 'f2', label: 'Bitwise AND symbol', placeholder: '&', expectedStr: '&' }
+          ],
+          steps: [
+            'Because <code>s = arr[:3]</code> is a <strong>view</strong> sharing memory with <code>arr</code>, setting <code>s[0] = 0</code> changes <code>arr[0]</code> to <strong>0</strong>.',
+            'NumPy combines Boolean masks element-wise using <strong>&amp;</strong> (with parentheses around each comparison).'
+          ]
+        }
+      },
+      {
+        id: '11-1', group: 'Lecture 11 · 2-D NumPy', file: '11-1-numpy-2d.ipynb', short: '2-D Shape & Indexing',
+        title: '2-D Arrays: Shape and Indexing',
+        objectives: ['RC order: a[row, col] & shape (rows, cols)', 'Whole rows, columns & sub-blocks', 'Avoiding the a[:][2] two-step trap'],
+        pitfalls: [
+          '<strong><code>a[:][2]</code> is NOT column 2:</strong> <code>a[:]</code> is the whole grid, so <code>[2]</code> picks row 2! Always use one bracket pair with a comma: <code>a[:, 2]</code>.',
+          '<strong>No parentheses on attributes:</strong> Write <code>seats.shape</code>, not <code>seats.shape()</code>.',
+          '<strong><code>len(seats)</code> counts rows only:</strong> Use <code>seats.size</code> for total elements.'
+        ],
+        check: {
+          title: 'Self-Check: 2-D Sub-Grid Selection',
+          prompt: 'On the 3×5 <code>seats</code> grid (tens = row, ones = col), what is <code>seats[0:2, 1:4].shape</code> (e.g. <code>(2, 3)</code>) and what is <code>seats[2, 3]</code>?',
+          fields: [
+            { id: 'f1', label: 'seats[0:2, 1:4].shape', placeholder: '(2, 3)', expectedAny: ['(2,3)', '(2, 3)', '2,3', '2, 3'] },
+            { id: 'f2', label: 'seats[2, 3]', placeholder: 'int', expected: 23 }
+          ],
+          steps: [
+            'Rows <code>0:2</code> picks 2 rows (0, 1); cols <code>1:4</code> picks 3 cols (1, 2, 3) → shape <strong>(2, 3)</strong>.',
+            'Row 2, col 3 has tens digit 2 and ones digit 3 → <strong>23</strong>.'
+          ]
+        }
+      },
+      {
+        id: '11-2', group: 'Lecture 11 · 2-D NumPy', file: '11-2-numpy-axis-reshape.ipynb', short: 'Axis, Reshape & .T',
+        title: 'Reductions Along an Axis, Reshape, and Transpose',
+        objectives: ['axis=0 (down cols) vs axis=1 (across rows)', 'reshape(-1, 3) vs ValueError', '.T vs .reshape() & (5,) vs (1,5) vs (5,1)'],
+        pitfalls: [
+          '<strong>The axis you name disappears:</strong> On shape <code>(3, 4)</code>, <code>axis=0</code> squashes the 3 → shape <code>(4,)</code>; <code>axis=1</code> squashes the 4 → shape <code>(3,)</code>.',
+          '<strong><code>.T</code> is NOT <code>.reshape()</code>:</strong> Transpose flips over the diagonal; reshape re-cuts the bead string in reading order.',
+          '<strong>Count the brackets:</strong> <code>[1 2 3]</code> is 1-D <code>(3,)</code>; <code>[[1 2 3]]</code> is 2-D <code>(1, 3)</code>.'
+        ],
+        check: {
+          title: 'Self-Check: Axis & Reshape',
+          prompt: '1) For a <code>(3, 4)</code> sensor grid (3 sensors × 4 times), which axis gives the mean <strong>per sensor</strong> (<code>0</code> or <code>1</code>)?<br>2) For <code>np.arange(12).reshape(-1, 3)</code>, how many rows does <code>-1</code> compute?',
+          fields: [
+            { id: 'f1', label: 'axis for mean per sensor', placeholder: '0 or 1', expected: 1 },
+            { id: 'f2', label: 'Rows for reshape(-1, 3)', placeholder: 'int', expected: 4 }
+          ],
+          steps: [
+            'To keep 3 sensors (rows) and squash the 4 times (columns), use <strong>axis=1</strong>.',
+            '12 beads split into strings of 3 gives <code>12 / 3</code> = <strong>4</strong> rows.'
+          ]
+        }
+      },
+      {
+        id: '11-3', group: 'Lecture 11 · 2-D NumPy', file: '11-3-numpy-broadcasting.ipynb', short: 'Broadcasting & argmax',
+        title: 'Broadcasting and Finding Where Values Are',
+        objectives: ['Scalar, row & column broadcasting', 'Per-row factors via .reshape(-1, 1)', 'Flat index & np.unravel_index()'],
+        pitfalls: [
+          '<strong>To act on rows, stand it up as a column:</strong> Multiply <code>(3, 4)</code> by <code>factors.reshape(3, 1)</code>, not <code>(3,)</code>.',
+          '<strong>Square grids fail silently:</strong> Multiplying a <code>(3, 3)</code> grid by a <code>(3,)</code> array scales <em>columns</em> without raising an error!',
+          '<strong><code>argmax()</code> returns a flat seat number:</strong> Convert to <code>(row, col)</code> with <code>np.unravel_index(flat, shape)</code>.'
+        ],
+        check: {
+          title: 'Self-Check: Flat Index & Unravel',
+          prompt: 'In a <code>(3, 5)</code> grid, seat 13 is at <code>row = 13 // 5</code>, <code>col = 13 % 5</code>. What are <code>row</code> and <code>col</code>?',
+          fields: [
+            { id: 'f1', label: 'row (13 // 5)', placeholder: 'int', expected: 2 },
+            { id: 'f2', label: 'col (13 % 5)', placeholder: 'int', expected: 3 }
+          ],
+          steps: [
+            '<code>13 // 5 = 2</code> (row 2) and <code>13 % 5 = 3</code> (col 3), matching <code>np.unravel_index(13, (3, 5)) == (2, 3)</code>.'
+          ]
+        }
+      },
+      {
+        id: '11-4', group: 'Lecture 11 · 2-D NumPy', file: '11-4-numpy-build-stack.ipynb', short: 'Build & Stack Grids',
+        title: 'Building and Stacking Grids',
+        objectives: ['np.zeros((2,3)), np.ones, np.eye', 'Pre-allocate & fill with nested loop', 'np.vstack vs np.hstack + reshape(-1,1)'],
+        pitfalls: [
+          '<strong>Double parentheses for 2-D shape:</strong> <code>np.zeros((2, 3))</code> works; <code>np.zeros(2, 3)</code> raises <code>TypeError</code>.',
+          '<strong><code>hstack</code> requires a 2-D column:</strong> Stand up a 1-D array with <code>new_col.reshape(-1, 1)</code> before horizontal stacking.',
+          '<strong>Glued edges must match:</strong> <code>vstack</code> needs matching columns; <code>hstack</code> needs matching rows.'
+        ],
+        check: {
+          title: 'Self-Check: Stacking Shapes',
+          prompt: 'Given <code>base</code> with shape <code>(2, 4)</code>: 1) After <code>np.vstack([base, new_row])</code>, how many rows are there? 2) To <code>hstack</code> a column onto <code>base</code>, what shape must the column have (e.g. <code>(2, 1)</code>)?',
+          fields: [
+            { id: 'f1', label: 'Rows after vstack', placeholder: 'int', expected: 3 },
+            { id: 'f2', label: 'Column shape for hstack', placeholder: '(2, 1)', expectedAny: ['(2,1)', '(2, 1)', '2,1', '2, 1'] }
+          ],
+          steps: [
+            '<code>vstack</code> glues 1 new row onto the bottom of 2 rows → <strong>3</strong> rows.',
+            '<code>hstack</code> requires a 2-D column with matching row count → shape <strong>(2, 1)</strong>.'
+          ]
+        }
+      },
+      {
+        id: '11-5', group: 'Lecture 11 · 2-D NumPy', file: '11-5-if-time.ipynb', short: 'Lecture 11 Capstone',
+        title: 'Lecture 11 Capstone: Strain Gauges on a Test Beam',
+        objectives: ['Loop vs axis= equivalence', 'np.concatenate(axis=0/1)', 'Full 7-step 4×6 strain-gauge pipeline'],
+        pitfalls: [
+          '<strong><code>np.concatenate</code> requires 2-D pieces:</strong> Unlike <code>vstack</code>, a 1-D row must be <code>(1, 4)</code> before <code>concatenate(..., axis=0)</code>.',
+          '<strong>Check every intermediate shape:</strong> Predict the shape before running each step of a pipeline.'
+        ],
+        check: {
+          title: 'Self-Check: Strain-Gauge Pipeline',
+          prompt: 'In the <code>(4, 6)</code> strain-gauge beam lab (4 gauges × 6 load steps): 1) What is the shape of <code>corrected.mean(axis=0)</code>? 2) After <code>vstack</code>ing gauge G5, what is <code>all_gauges.shape</code>?',
+          fields: [
+            { id: 'f1', label: 'mean(axis=0) shape', placeholder: '(6,)', expectedAny: ['(6,)', '(6)', '6'] },
+            { id: 'f2', label: 'all_gauges.shape', placeholder: '(5, 6)', expectedAny: ['(5,6)', '(5, 6)', '5,6', '5, 6'] }
+          ],
+          steps: [
+            '<code>axis=0</code> squashes the 4 gauges and keeps 1 mean per load step → shape <strong>(6,)</strong>.',
+            'Stacking 1 new gauge row onto <code>(4, 6)</code> gives shape <strong>(5, 6)</strong>.'
+          ]
+        }
+      },
+      {
+        id: '12-1', group: 'Lecture 12 · Matplotlib', file: '12-1-matplotlib-intro.ipynb', short: 'Figures, Axes & Plot',
+        title: 'Figures, Axes, and the Basic Line Plot',
+        objectives: ['Figure (poster) vs Axes (graph)', 'Connect-the-dots & fence-post gap', 'T-X-Y-L-G finishing checklist'],
+        pitfalls: [
+          '<strong>Legend is a 2-step job:</strong> You must pass <code>label="..."</code> to <code>plt.plot</code> AND call <code>plt.legend()</code>.',
+          '<strong><code>plt.title = "..."</code> trap:</strong> Using <code>=</code> overwrites the function with a string, causing <code>TypeError: \'str\' object is not callable</code> later!',
+          '<strong>Fence-post rule:</strong> <code>np.linspace(0, 10, 100)</code> has 99 gaps, so spacing is <code>10/99 ≈ 0.101</code>, not <code>0.1</code>.'
+        ],
+        check: {
+          title: 'Self-Check: Fence-Post Rule & T-X-Y-L-G',
+          prompt: '1) How many line segments (gaps) connect <code>100</code> points in <code>np.linspace(0, 10, 100)</code>?<br>2) In the T-X-Y-L-G checklist, what does the <strong>L</strong> stand for?',
+          fields: [
+            { id: 'f1', label: 'Number of gaps', placeholder: 'int', expected: 99 },
+            { id: 'f2', label: 'L in T-X-Y-L-G', placeholder: 'word', expectedStr: 'legend' }
+          ],
+          steps: [
+            'By the fence-post rule, <code>N</code> points have <code>N - 1</code> gaps → <code>100 - 1</code> = <strong>99</strong>.',
+            'T-X-Y-L-G stands for Title, X-label, Y-label, <strong>Legend</strong>, Grid.'
+          ]
+        }
+      },
+      {
+        id: '12-2', group: 'Lecture 12 · Matplotlib', file: '12-2-matplotlib-styling.ipynb', short: 'Lines & Styling',
+        title: 'Several Lines and Line Styles',
+        objectives: ['Whiteboard model & plt.show() timing', 'color, linestyle, linewidth, marker, markersize', 'markersize (plot) vs s (scatter)'],
+        pitfalls: [
+          '<strong>Early <code>plt.show()</code> wipes the whiteboard:</strong> Calling <code>show()</code> between two <code>plot()</code> calls creates two separate figures.',
+          '<strong><code>markersize</code> vs <code>s</code>:</strong> <code>plt.plot</code> uses <code>markersize=</code>; <code>plt.scatter</code> uses <code>s=</code>. Passing <code>s=</code> to <code>plt.plot</code> raises <code>AttributeError</code>.',
+          '<strong>Missing <code>label=</code>:</strong> A line without <code>label=</code> still draws, but is silently omitted from the legend.'
+        ],
+        check: {
+          title: 'Self-Check: Whiteboard & Size Keyword',
+          prompt: '1) Calling <code>plot, show, plot, show</code> produces how many separate figures?<br>2) Which keyword sets marker size in <code>plt.plot()</code> (<code>markersize</code> or <code>s</code>)?',
+          fields: [
+            { id: 'f1', label: 'Number of figures', placeholder: 'int', expected: 2 },
+            { id: 'f2', label: 'plt.plot size keyword', placeholder: 'markersize', expectedStr: 'markersize' }
+          ],
+          steps: [
+            'Each <code>plt.show()</code> photographs and wipes the whiteboard, producing <strong>2</strong> separate figures.',
+            '<code>plt.plot()</code> uses <strong>markersize</strong> (width in points), whereas <code>plt.scatter()</code> uses <code>s</code> (area).'
+          ]
+        }
+      },
+      {
+        id: '12-3', group: 'Lecture 12 · Matplotlib', file: '12-3-matplotlib-chart-types.ipynb', short: 'Chart Types & Layers',
+        title: 'Line, Scatter, or Bar — and Layered Plots',
+        objectives: ['Choose chart from x-axis meaning', 'Bar chart ylim zoom honesty', 'Layers: mask scatter, axhline & zorder'],
+        pitfalls: [
+          '<strong>Never line-plot unsorted measurements:</strong> <code>plt.plot</code> connects points in list order, creating a scribble — use <code>plt.scatter</code>.',
+          '<strong>Zoomed bar charts exaggerate differences:</strong> Always print exact values over bars (<code>ha="center"</code>) when using <code>ylim</code>.',
+          '<strong><code>zorder</code> controls stacking:</strong> Lines default to <code>zorder=2</code>; give highlight dots <code>zorder=3</code> so they sit on top.'
+        ],
+        check: {
+          title: 'Self-Check: Chart Selection & zorder',
+          prompt: '1) Which chart type should you use for unsorted coupon thickness vs strength (<code>line</code>, <code>scatter</code>, or <code>bar</code>)?<br>2) To draw red highlight dots ON TOP of a default line (<code>zorder=2</code>), should the dots use <code>zorder=1</code> or <code>zorder=3</code>?',
+          fields: [
+            { id: 'f1', label: 'Best chart type', placeholder: 'scatter', expectedStr: 'scatter' },
+            { id: 'f2', label: 'zorder for dots on top', placeholder: '1 or 3', expected: 3 }
+          ],
+          steps: [
+            'Separate measurements with no natural x-order belong in a <strong>scatter</strong> plot.',
+            'Larger <code>zorder</code> values are drawn later (on top), so <strong>3</strong> places dots above a line at 2.'
+          ]
+        }
+      }
+    ];
+
+    // =========================================================================
+    // NAVIGATION & SHELL
+    // =========================================================================
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNav');
+      const groups = [...new Set(MODULES.map(m => m.group))];
+      nav.innerHTML = groups.map(g => {
+        const items = MODULES.filter(m => m.group === g);
+        return `<div class="nav-group">
+          <div class="nav-group-title">${g}</div>
+          ${items.map(m => {
+            const act = m.id === app.currentId;
+            const done = !!app.done[m.id];
+            return `<button class="nav-btn ${act ? 'active' : ''}" onclick="selectMod('${m.id}')">
+              <div><div class="t">${m.id} · ${m.short}</div><div class="f">${m.file}</div></div>
+              ${done ? '<span class="check-badge">✓</span>' : `<span class="dot ${act ? 'active' : ''}"></span>`}
+            </button>`;
+          }).join('')}
+        </div>`;
+      }).join('');
+    }
+
+    function selectMod(id) {
+      clearLoops();
+      app.currentId = id;
+      const m = MODULES.find(x => x.id === id);
+      document.getElementById('mobTopic').textContent = m.file;
+      closeDrawer();
+      renderSidebar();
+      renderModule(m);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    const sb = document.getElementById('sidebar');
+    const bd = document.getElementById('backdrop');
+    document.getElementById('menuBtn').onclick = () => { sb.classList.add('open'); bd.classList.add('open'); };
+    function closeDrawer() { sb.classList.remove('open'); bd.classList.remove('open'); }
+    bd.onclick = closeDrawer;
+
+    // =========================================================================
+    // SELF-CHECK COMPONENT
+    // =========================================================================
+    function buildCheckHTML(m) {
+      const c = m.check;
+      const done = !!app.done[m.id];
+      return `
+        <section class="card self-check" style="${done ? 'border-color:rgba(52,211,153,0.45)' : ''}">
+          <div class="flex-between" style="margin-bottom:8px">
+            <div class="flex-row">
+              <span class="badge badge-amber">Self-Check</span>
+              <h3 style="font-size:15px;font-weight:700;color:#fff">${c.title}</h3>
+            </div>
+            ${done ? '<span class="badge badge-emerald">✓ Completed</span>' : ''}
+          </div>
+          <p style="font-size:13.5px;color:#cbd5e1;margin-bottom:14px">${c.prompt}</p>
+          <div class="grid-${Math.min(c.fields.length, 3)}" style="margin-bottom:14px">
+            ${c.fields.map(f => `
+              <div>
+                <label style="display:block;font-size:11px;font-family:var(--mono);color:var(--muted);margin-bottom:4px">${f.label}</label>
+                <input id="chk_${f.id}" type="text" placeholder="${f.placeholder}" />
+              </div>`).join('')}
+          </div>
+          <div class="flex-row">
+            <button class="btn btn-primary" onclick="verifyCheck('${m.id}')">Check Answer</button>
+            <button class="btn" onclick="document.getElementById('chkSteps').style.display = document.getElementById('chkSteps').style.display==='block'?'none':'block'">Show Step-by-Step</button>
+            <span id="chkMsg" style="font-size:13px;font-weight:600"></span>
+          </div>
+          <div id="chkSteps" class="inner-box" style="display:none;margin-top:14px">
+            <div class="sec-label" style="margin-bottom:6px">Step-by-Step Solution</div>
+            <ul style="margin-left:18px;font-size:13px;color:#cbd5e1;display:flex;flex-direction:column;gap:5px">
+              ${c.steps.map(s => `<li>${s}</li>`).join('')}
+            </ul>
+          </div>
+        </section>`;
+    }
+
+    function verifyCheck(id) {
+      const m = MODULES.find(x => x.id === id);
+      let okAll = true;
+      m.check.fields.forEach(f => {
+        const el = document.getElementById('chk_' + f.id);
+        const raw = (el.value || '').trim();
+        let ok = false;
+        if (f.expectedAny) {
+          ok = f.expectedAny.some(ans => raw.replace(/\s+/g, '').toLowerCase() === ans.replace(/\s+/g, '').toLowerCase());
+        } else if (f.expectedStr !== undefined) {
+          ok = raw.replace(/^['"]|['"]$/g, '').toLowerCase() === f.expectedStr.toLowerCase();
+        } else {
+          const num = parseFloat(raw);
+          ok = !isNaN(num) && Math.abs(num - f.expected) <= (f.tol || 0.01);
+        }
+        el.style.borderColor = ok ? 'var(--emerald)' : 'var(--coral)';
+        if (!ok) okAll = false;
+      });
+      const msg = document.getElementById('chkMsg');
+      if (okAll) {
+        msg.style.color = 'var(--emerald)';
+        msg.textContent = '✓ Correct! Module marked complete.';
+        markDone(id);
+      } else {
+        msg.style.color = 'var(--coral)';
+        msg.textContent = '✗ Not quite — check highlighted inputs or view Step-by-Step.';
+      }
+    }
+
+    function renderModule(m) {
+      document.getElementById('stage').innerHTML = `
+        <header class="card">
+          <div class="flex-row">
+            <span class="badge badge-cyan">${m.file}</span>
+            <span class="badge">${m.group}</span>
+          </div>
+          <h2 class="mod-title">${m.title}</h2>
+          <div class="flex-row">${m.objectives.map(o => `<span class="badge">✦ ${o}</span>`).join('')}</div>
+        </header>
+        <div id="ws"></div>
+        <section class="pitfall-box">
+          <div class="sec-label" style="color:var(--coral)">⚠ Common Pitfalls</div>
+          <ul>${m.pitfalls.map(p => `<li>${p}</li>`).join('')}</ul>
+        </section>
+        ${buildCheckHTML(m)}
+      `;
+      ({
+        '10-1': mount10_1, '10-2': mount10_2,
+        '11-1': mount11_1, '11-2': mount11_2, '11-3': mount11_3, '11-4': mount11_4, '11-5': mount11_5,
+        '12-1': mount12_1, '12-2': mount12_2, '12-3': mount12_3
+      })[m.id]();
+    }
+
+    // =========================================================================
+    // 10-1: NUMPY ARRAYS
+    // =========================================================================
+    function mount10_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'inspect';
+      let arrSel = 'readings'; // readings | counts
+      let linN = 5;
+
+      const raw = [22.4, 23.1, 22.6, 23.4, 22.9, 22.7, 23.0];
+      const fac = [1.02, 0.98, 1.00, 1.04, 0.97, 1.01, 0.99];
+      const cal = raw.map((v, i) => +(v * fac[i]).toFixed(3));
+      const calMean = cal.reduce((a, b) => a + b, 0) / cal.length;
+      const maxIdx = cal.indexOf(Math.max(...cal));
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='inspect'?'btn-primary':''}" id="t101i">1. Array Inspector</button>
+                <button class="btn ${tab==='gen'?'btn-primary':''}" id="t101g">2. arange vs linspace</button>
+                <button class="btn ${tab==='math'?'btn-primary':''}" id="t101m">3. List vs Array &amp; Calibration</button>
+              </div>
+              ${tab === 'inspect' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${arrSel==='readings'?'btn-cyan':''}" id="bRead">readings = np.array([22.4, 23.1, 22.6, 23.4, 22.9])</button>
+                  <button class="btn btn-mono ${arrSel==='counts'?'btn-amber':''}" id="bCnt">counts = np.array([3, 5, 2, 8, 1])</button>
+                </div>
+                <div class="grid-4" style="font-family:var(--mono);font-size:12px;text-align:center">
+                  <div class="inner-box"><div style="color:var(--muted)">.shape</div><strong style="color:var(--cyan);font-size:16px">(5,)</strong></div>
+                  <div class="inner-box"><div style="color:var(--muted)">.dtype</div><strong style="color:${arrSel==='readings'?'var(--emerald)':'var(--amber)'};font-size:16px">${arrSel==='readings'?'float64':'int64'}</strong></div>
+                  <div class="inner-box"><div style="color:var(--muted)">.size</div><strong style="color:#fff;font-size:16px">5</strong></div>
+                  <div class="inner-box"><div style="color:var(--muted)">.ndim</div><strong style="color:var(--violet);font-size:16px">1</strong></div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;color:var(--emerald)">
+                  Printed array (no commas!): ${arrSel==='readings' ? '[22.4 23.1 22.6 23.4 22.9]' : '[3 5 2 8 1]'}
+                </div>
+              ` : tab === 'gen' ? `
+                <div class="inner-box"><canvas id="c101"></canvas></div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-between" style="margin-bottom:6px"><span>np.linspace(0, 1, n) — point count n</span><strong style="color:var(--emerald)">n = ${linN}</strong></div>
+                  <input id="slLin" type="range" min="3" max="11" value="${linN}" />
+                </div>
+              ` : `
+                <div class="grid-2" style="font-family:var(--mono);font-size:12px">
+                  <div class="inner-box" style="border-color:rgba(248,113,113,0.45)">
+                    <div style="color:var(--coral);font-weight:700;margin-bottom:5px">Python List: [1, 2] * 3</div>
+                    <div>[1, 2, 1, 2, 1, 2] <span style="color:var(--muted)">(repeats!)</span></div>
+                  </div>
+                  <div class="inner-box" style="border-color:rgba(52,211,153,0.45)">
+                    <div style="color:var(--emerald);font-weight:700;margin-bottom:5px">NumPy: np.array([1, 2]) * 3</div>
+                    <div>[3 6] <span style="color:var(--muted)">(element-wise!)</span></div>
+                  </div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--cyan);font-weight:700;margin-bottom:6px">Calibration Pipeline: calibrated = raw * factors</div>
+                  <div>calibrated: [${cal.map(v=>v.toFixed(2)).join(' ')}]</div>
+                  <div style="margin-top:5px;color:var(--emerald)">mean = ${calMean.toFixed(2)} C · max = ${cal[maxIdx].toFixed(2)} C at argmax() = <strong>${maxIdx}</strong></div>
+                  <div style="margin-top:5px;color:var(--amber)">deviations = calibrated - calibrated.mean() → [${cal.map(v=>(v-calMean).toFixed(2)).join(' ')}]</div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='inspect' ? [
+                'import numpy as np',
+                arrSel==='readings' ? 'readings = np.array([22.4, 23.1, 22.6, 23.4, 22.9])' : 'counts = np.array([3, 5, 2, 8, 1])',
+                `print(${arrSel}.shape, ${arrSel}.dtype)`,
+                `print(${arrSel}.size, ${arrSel}.ndim)`
+              ] : tab==='gen' ? [
+                'a = np.arange(0, 1, 0.1)    # 10 pts, 1.0 EXCLUDED',
+                `t = np.linspace(0, 1, ${linN})    # ${linN} pts, 1.0 INCLUDED`
+              ] : [
+                'calibrated = raw * factors',
+                'print(calibrated.mean(), calibrated.argmax())',
+                'deviations = calibrated - calibrated.mean()'
+              ], 2)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t101i').onclick = () => { tab = 'inspect'; draw(); };
+        document.getElementById('t101g').onclick = () => { tab = 'gen'; draw(); };
+        document.getElementById('t101m').onclick = () => { tab = 'math'; draw(); };
+        if (tab === 'inspect') {
+          document.getElementById('bRead').onclick = () => { arrSel = 'readings'; draw(); };
+          document.getElementById('bCnt').onclick = () => { arrSel = 'counts'; draw(); };
+        } else if (tab === 'gen') {
+          document.getElementById('slLin').oninput = e => { linN = +e.target.value; draw(); };
+          const canvas = document.getElementById('c101');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 175);
+            ctx.clearRect(0, 0, w, h);
+            const pad = 36, toX = v => pad + v * (w - pad * 2);
+            // arange line
+            ctx.strokeStyle = '#33486e'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(pad, 52); ctx.lineTo(w - pad, 52); ctx.stroke();
+            ctx.fillStyle = '#fbbf24'; ctx.font = '700 11px monospace'; ctx.textAlign = 'left';
+            ctx.fillText('np.arange(0, 1, 0.1) — stop 1.0 EXCLUDED', pad, 26);
+            for (let i = 0; i < 10; i++) {
+              ctx.fillStyle = '#fbbf24';
+              ctx.beginPath(); ctx.arc(toX(i * 0.1), 52, 5, 0, Math.PI * 2); ctx.fill();
+            }
+            ctx.strokeStyle = '#f87171'; ctx.beginPath(); ctx.arc(toX(1), 52, 6, 0, Math.PI * 2); ctx.stroke();
+
+            // linspace line
+            ctx.strokeStyle = '#33486e';
+            ctx.beginPath(); ctx.moveTo(pad, 130); ctx.lineTo(w - pad, 130); ctx.stroke();
+            ctx.fillStyle = '#34d399';
+            ctx.fillText(`np.linspace(0, 1, ${linN}) — stop 1.0 INCLUDED`, pad, 104);
+            for (let i = 0; i < linN; i++) {
+              const v = i / (linN - 1);
+              ctx.fillStyle = '#34d399';
+              ctx.beginPath(); ctx.arc(toX(v), 130, 5.5, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace'; ctx.textAlign = 'center';
+              ctx.fillText(v.toFixed(2), toX(v), 152);
+            }
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 10-2: NUMPY SLICING & BOOLEAN MASKS
+    // =========================================================================
+    function mount10_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'view';
+      let viewEdited = false, copyEdited = false;
+      const cal = [22.85, 22.64, 22.60, 24.34, 22.21, 22.93, 22.77, 21.95, 23.60, 22.50];
+      let lo = 22.0, hi = 23.5, opMode = 'in'; // in (&) | out (|) | cap | nan
+
+      function draw() {
+        clearLoops();
+        const mask = cal.map(v => opMode === 'out' ? (v < lo || v > hi) : (v >= lo && v <= hi));
+        const kept = cal.filter((_, i) => mask[i]);
+        const idxs = cal.map((_, i) => i).filter(i => mask[i]);
+        const capped = cal.map(v => v > hi ? hi : v);
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='view'?'btn-primary':''}" id="t102v">1. View vs .copy() Memory</button>
+                <button class="btn ${tab==='mask'?'btn-primary':''}" id="t102m">2. Boolean Mask &amp; Filter Workbench</button>
+              </div>
+              ${tab === 'view' ? `
+                <div class="flex-row">
+                  <button class="btn btn-coral btn-mono" id="bEditV">first_two[0] = 99.9 (VIEW)</button>
+                  <button class="btn btn-emerald btn-mono" id="bEditC">safe[0] = -1.0 (.copy())</button>
+                  <button class="btn" id="bRstV">Reset</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12.5px;display:flex;flex-direction:column;gap:10px">
+                  <div>readings (original): [ <strong style="color:${viewEdited?'var(--coral)':'var(--cyan)'}">${viewEdited?'99.9':'22.4'}</strong>, 23.1, 22.6, 23.4, 22.9 ]</div>
+                  <div>first_two = readings[:2] (VIEW): [ <strong style="color:${viewEdited?'var(--coral)':'var(--cyan)'}">${viewEdited?'99.9':'22.4'}</strong>, 23.1 ] ${viewEdited?'<span class="badge badge-coral">Mutated original!</span>':''}</div>
+                  <div>safe = readings[:2].copy() (COPY): [ <strong style="color:${copyEdited?'var(--emerald)':'var(--muted)'}">${copyEdited?'-1.0':(viewEdited?'99.9':'22.4')}</strong>, 23.1 ] ${copyEdited?'<span class="badge badge-emerald">Original untouched!</span>':''}</div>
+                </div>
+              ` : `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${opMode==='in'?'btn-emerald':''}" onclick="set102Op('in')">(&gt;=lo) &amp; (&lt;=hi)</button>
+                  <button class="btn btn-mono ${opMode==='out'?'btn-coral':''}" onclick="set102Op('out')">(&lt;lo) | (&gt;hi)</button>
+                  <button class="btn btn-mono ${opMode==='cap'?'btn-amber':''}" onclick="set102Op('cap')">Cap In-Place</button>
+                  <button class="btn btn-mono ${opMode==='nan'?'btn-violet':''}" onclick="set102Op('nan')">np.nan Demo</button>
+                </div>
+                ${opMode !== 'nan' ? `
+                  <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:12px">
+                    <div><div class="flex-between"><span>spec_low</span><strong style="color:var(--cyan)">${lo.toFixed(1)}</strong></div><input id="slLo" type="range" min="21.5" max="22.8" step="0.1" value="${lo}" /></div>
+                    <div><div class="flex-between"><span>spec_high</span><strong style="color:var(--amber)">${hi.toFixed(1)}</strong></div><input id="slHi" type="range" min="22.8" max="24.5" step="0.1" value="${hi}" /></div>
+                  </div>
+                  <div class="inner-box" style="font-family:var(--mono);font-size:11.5px">
+                    <div class="grid-5" style="text-align:center;margin-bottom:10px">
+                      ${(opMode==='cap'?capped:cal).map((v, i) => {
+                        const hiCell = opMode==='cap' ? cal[i] > hi : mask[i];
+                        return `<div style="padding:7px 2px;border-radius:7px;background:${hiCell?'rgba(52,211,153,0.2)':'#0f172a'};border:1.5px solid ${hiCell?'var(--emerald)':'var(--border)'}">
+                          <div style="color:#fff;font-weight:700">${v.toFixed(2)}</div>
+                          <div style="font-size:10px;color:${hiCell?'var(--emerald)':'var(--dim)'}">${opMode==='cap'?(hiCell?'CAPPED':'ok'):(mask[i]?'True':'False')}</div>
+                        </div>`;
+                      }).join('')}
+                    </div>
+                    ${opMode !== 'cap'
+                      ? `<div style="color:var(--cyan)">mask.sum() = <strong>${kept.length}</strong> · np.where(mask)[0] = <strong>[${idxs.join(', ')}]</strong></div>
+                         <div style="color:var(--emerald);margin-top:4px">calibrated[mask] = [${kept.map(v=>v.toFixed(2)).join(', ')}]</div>`
+                      : `<div style="color:var(--amber)">calibrated[calibrated &gt; ${hi.toFixed(1)}] = ${hi.toFixed(1)} (modified in place, same length 10)</div>`}
+                  </div>
+                ` : `
+                  <div class="inner-box" style="font-family:var(--mono);font-size:12px;display:flex;flex-direction:column;gap:8px">
+                    <div>raw = [22.4, 23.1, <span style="color:var(--coral)">-999.0</span>, 22.9, <span style="color:var(--coral)">-999.0</span>, 22.7]</div>
+                    <div style="color:var(--cyan)">raw[raw &lt; 0] = np.nan → [22.4, 23.1, nan, 22.9, nan, 22.7]</div>
+                    <div style="color:var(--coral)">raw.mean() → <strong>nan</strong> (one NaN spoils the mean!)</div>
+                    <div style="color:var(--emerald)">np.nanmean(raw) → <strong>22.78</strong> · np.isnan(raw).sum() → <strong>2</strong></div>
+                  </div>
+                `}
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='view' ? [
+                'first_two = readings[:2]     # VIEW (shared memory)',
+                'first_two[0] = 99.9          # mutates readings!',
+                'safe = readings[:2].copy()   # independent COPY',
+                'safe[0] = -1.0               # readings unchanged'
+              ] : [
+                opMode==='in' ? `mask = (cal >= ${lo.toFixed(1)}) & (cal <= ${hi.toFixed(1)})` :
+                opMode==='out' ? `mask = (cal < ${lo.toFixed(1)}) | (cal > ${hi.toFixed(1)})` :
+                opMode==='cap' ? `cal[cal > ${hi.toFixed(1)}] = ${hi.toFixed(1)}` : 'raw[raw < 0] = np.nan',
+                opMode==='nan' ? 'np.nanmean(raw)    # 22.78' : 'print(mask.sum(), np.where(mask)[0])'
+              ], 1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t102v').onclick = () => { tab = 'view'; draw(); };
+        document.getElementById('t102m').onclick = () => { tab = 'mask'; draw(); };
+        if (tab === 'view') {
+          document.getElementById('bEditV').onclick = () => { viewEdited = true; draw(); };
+          document.getElementById('bEditC').onclick = () => { copyEdited = true; draw(); };
+          document.getElementById('bRstV').onclick = () => { viewEdited = false; copyEdited = false; draw(); };
+        } else {
+          window.set102Op = m => { opMode = m; draw(); };
+          const sLo = document.getElementById('slLo'), sHi = document.getElementById('slHi');
+          if (sLo) sLo.oninput = e => { lo = +e.target.value; draw(); };
+          if (sHi) sHi.oninput = e => { hi = +e.target.value; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 11-1: 2-D ARRAYS — SHAPE & INDEXING
+    // =========================================================================
+    function mount11_1() {
+      const ws = document.getElementById('ws');
+      const seats = [[0,1,2,3,4],[10,11,12,13,14],[20,21,22,23,24]];
+      let expr = '[:, 2]';
+
+      const presets = {
+        '[2, 3]':   { fn: (r,c) => r===2 && c===3, shape: '()', res: '23', trap: false },
+        '[1]':      { fn: (r,c) => r===1, shape: '(5,)', res: '[10 11 12 13 14]', trap: false },
+        '[:, 2]':   { fn: (r,c) => c===2, shape: '(3,)', res: '[ 2 12 22]', trap: false },
+        '[:][2]':   { fn: (r,c) => r===2, shape: '(5,)', res: '[20 21 22 23 24]  ← ROW 2 (TRAP!)', trap: true },
+        '[1:, :3]': { fn: (r,c) => r>=1 && c<3, shape: '(2, 3)', res: '[[10 11 12], [20 21 22]]', trap: false },
+        '[:2, 3:]': { fn: (r,c) => r<2 && c>=3, shape: '(2, 2)', res: '[[ 3  4], [13 14]]', trap: false },
+        '[-1, ::2]':{ fn: (r,c) => r===2 && c%2===0, shape: '(3,)', res: '[20 22 24]', trap: false }
+      };
+
+      function draw() {
+        clearLoops();
+        const p = presets[expr];
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                ${Object.keys(presets).map(k => `<button class="btn btn-mono ${expr===k?(presets[k].trap?'btn-coral':'btn-primary'):''}" onclick="set111('${k}')">seats${k}</button>`).join('')}
+              </div>
+              <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                <div style="display:grid;grid-template-columns:56px repeat(5,1fr);gap:6px;text-align:center;align-items:center">
+                  <div style="color:var(--dim)">R\\C</div>${[0,1,2,3,4].map(c=>`<div style="color:var(--muted)">col ${c}</div>`).join('')}
+                  ${seats.map((row, r) => `
+                    <div style="color:var(--muted)">row ${r}</div>
+                    ${row.map((v, c) => {
+                      const hit = p.fn(r, c);
+                      return `<div style="padding:10px 4px;border-radius:8px;background:${hit?(p.trap?'rgba(248,113,113,0.28)':'rgba(56,189,248,0.26)'):'#0f172a'};border:2px solid ${hit?(p.trap?'var(--coral)':'var(--cyan)'):'var(--border)'};color:${hit?'#fff':'var(--dim)'};font-weight:700">${hit?`[${v}]`:v}</div>`;
+                    }).join('')}
+                  `).join('')}
+                </div>
+              </div>
+              <div class="inner-box" style="font-family:var(--mono);font-size:12.5px">
+                <div>Result: <strong style="color:${p.trap?'var(--coral)':'var(--emerald)'}">${p.res}</strong></div>
+                <div style="margin-top:4px;color:var(--cyan)">shape: <strong>${p.shape}</strong></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode([
+                'seats = np.array([[ 0,  1,  2,  3,  4],',
+                '                  [10, 11, 12, 13, 14],',
+                '                  [20, 21, 22, 23, 24]])',
+                `res = seats${expr}`,
+                `print(res, "shape:", res.shape)`
+              ], p.trap ? -1 : 4, p.trap ? 4 : -1)}</div>
+            </div>
+          </div>`;
+        window.set111 = k => { expr = k; draw(); };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 11-2: AXIS REDUCTIONS, RESHAPE & TRANSPOSE
+    // =========================================================================
+    function mount11_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'axis';
+      let axMode = '0'; // 0 | 1 | none
+      let shMode = '3,4'; // 3,4 | 2,6 | -1,3 | 3,5 | T
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='axis'?'btn-primary':''}" id="t112a">1. Axis Squash (axis=0 vs 1)</button>
+                <button class="btn ${tab==='reshape'?'btn-primary':''}" id="t112r">2. Beads Reshape vs .T</button>
+                <button class="btn ${tab==='shapes'?'btn-primary':''}" id="t112s">3. (5,) vs (1,5) vs (5,1)</button>
+              </div>
+              ${tab === 'axis' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${axMode==='0'?'btn-cyan':''}" onclick="setAx('0')">t.sum(axis=0) ↓</button>
+                  <button class="btn btn-mono ${axMode==='1'?'btn-emerald':''}" onclick="setAx('1')">t.sum(axis=1) →</button>
+                  <button class="btn btn-mono ${axMode==='none'?'btn-amber':''}" onclick="setAx('none')">t.sum() [all]</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:13px;text-align:center">
+                  <div style="color:var(--muted);margin-bottom:8px">t = [[1, 2, 3], [10, 20, 30]] · shape (2, 3)</div>
+                  <div style="display:inline-grid;grid-template-columns:repeat(3,64px);gap:6px;margin-bottom:10px">
+                    ${[1,2,3,10,20,30].map(v => `<div style="padding:10px;border-radius:8px;background:#0f172a;border:1px solid var(--border-hi);font-weight:700">${v}</div>`).join('')}
+                  </div>
+                  <div style="padding:10px;border-radius:10px;background:rgba(56,189,248,0.12);border:1px solid var(--cyan)">
+                    ${axMode==='0' ? 'axis=0 squashes DOWN rows → <strong style="color:var(--cyan)">[11 22 33]</strong> (shape (3,), 1 per col)' :
+                      axMode==='1' ? 'axis=1 squashes ACROSS cols → <strong style="color:var(--emerald)">[ 6 60]</strong> (shape (2,), 1 per row)' :
+                      'No axis squashes ALL → <strong style="color:var(--amber)">66</strong> (scalar)'}
+                  </div>
+                </div>
+              ` : tab === 'reshape' ? `
+                <div class="flex-row">
+                  ${[['3,4','reshape(3, 4)'],['2,6','reshape(2, 6)'],['-1,3','reshape(-1, 3)'],['T','g.T (Transpose)'],['3,5','reshape(3, 5) ✗']].map(([k,lbl]) =>
+                    `<button class="btn btn-mono ${shMode===k?(k==='3,5'?'btn-coral':'btn-primary'):''}" onclick="setSh('${k}')">${lbl}</button>`
+                  ).join('')}
+                </div>
+                <div class="inner-box ${shMode==='3,5'?'shake':''}" style="font-family:var(--mono);font-size:12.5px;text-align:center;border-color:${shMode==='3,5'?'var(--coral)':'var(--border)'}">
+                  ${shMode === '3,5'
+                    ? '<div style="color:var(--coral);font-weight:700">ValueError: cannot reshape array of size 12 into shape (3, 5)</div>'
+                    : (() => {
+                        const rows = shMode==='3,4' ? [[0,1,2,3],[4,5,6,7],[8,9,10,11]]
+                                   : shMode==='2,6' ? [[0,1,2,3,4,5],[6,7,8,9,10,11]]
+                                   : shMode==='-1,3' ? [[0,1,2],[3,4,5],[6,7,8],[9,10,11]]
+                                   : [[0,4,8],[1,5,9],[2,6,10],[3,7,11]];
+                        return `<div style="color:var(--muted);margin-bottom:8px">${shMode==='T'?'Flips over diagonal (row 0 becomes col 0!)':'Same bead order 0..11, re-cut into rows:'}</div>
+                                <div style="display:inline-flex;flex-direction:column;gap:5px">
+                                  ${rows.map(r=>`<div class="flex-row" style="justify-content:center">${r.map(v=>`<span class="badge ${shMode==='T'?'badge-amber':'badge-cyan'}" style="width:34px;justify-content:center">${v}</span>`).join('')}</div>`).join('')}
+                                </div>`;
+                      })()}
+                </div>
+              ` : `
+                <div class="grid-3" style="font-family:var(--mono);font-size:12px;text-align:center">
+                  <div class="inner-box"><div style="color:var(--cyan);font-weight:700">(5,) — 1-D</div><div style="margin-top:8px">[1 2 3 4 5]</div><div style="color:var(--muted);margin-top:6px">1 bracket · no orientation</div></div>
+                  <div class="inner-box"><div style="color:var(--emerald);font-weight:700">(1, 5) — 2-D Row</div><div style="margin-top:8px">[[1 2 3 4 5]]</div><div style="color:var(--muted);margin-top:6px">2 brackets · 1 row</div></div>
+                  <div class="inner-box"><div style="color:var(--amber);font-weight:700">(5, 1) — 2-D Col</div><div style="margin-top:8px">[[1]<br>[2]<br>[3]<br>[4]<br>[5]]</div><div style="color:var(--muted);margin-top:6px">reshape(-1, 1)</div></div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='axis' ? [
+                't = np.array([[ 1,  2,  3],',
+                '              [10, 20, 30]])',
+                axMode==='0' ? 't.sum(axis=0)   # [11 22 33] shape (3,)' :
+                axMode==='1' ? 't.sum(axis=1)   # [ 6 60]    shape (2,)' :
+                               't.sum()         # 66'
+              ] : [
+                'beads = np.arange(12)',
+                shMode==='T' ? 'g = beads.reshape(3, 4); g.T' : `beads.reshape(${shMode})`
+              ], shMode==='3,5'?-1:2, shMode==='3,5'?2:-1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t112a').onclick = () => { tab = 'axis'; draw(); };
+        document.getElementById('t112r').onclick = () => { tab = 'reshape'; draw(); };
+        document.getElementById('t112s').onclick = () => { tab = 'shapes'; draw(); };
+        window.setAx = a => { axMode = a; draw(); };
+        window.setSh = s => { shMode = s; draw(); };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 11-3: BROADCASTING & FINDING WHERE VALUES ARE
+    // =========================================================================
+    function mount11_3() {
+      const ws = document.getElementById('ws');
+      let tab = 'bcast';
+      let bMode = 'col'; // scalar | row | bad | col | sq
+      let selFlat = 11; // in 3x4 temps
+
+      const temps = [[20.5,21.0,21.8,22.4],[19.9,20.2,20.6,21.3],[21.1,21.6,22.0,22.5]];
+
+      function draw() {
+        clearLoops();
+        const rSel = Math.floor(selFlat / 4), cSel = selFlat % 4;
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='bcast'?'btn-primary':''}" id="t113b">1. Broadcasting Stretcher</button>
+                <button class="btn ${tab==='flat'?'btn-primary':''}" id="t113f">2. Flat Index &amp; unravel_index</button>
+              </div>
+              ${tab === 'bcast' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${bMode==='scalar'?'btn-primary':''}" onclick="setBM('scalar')">* 7</button>
+                  <button class="btn btn-mono ${bMode==='row'?'btn-cyan':''}" onclick="setBM('row')">* [1,2,3,4]</button>
+                  <button class="btn btn-mono ${bMode==='bad'?'btn-coral':''}" onclick="setBM('bad')">* [2,10,100] ✗</button>
+                  <button class="btn btn-mono ${bMode==='col'?'btn-emerald':''}" onclick="setBM('col')">* reshape(3,1) ✓</button>
+                  <button class="btn btn-mono ${bMode==='sq'?'btn-amber':''}" onclick="setBM('sq')">3×3 Square Trap</button>
+                </div>
+                <div class="inner-box ${bMode==='bad'?'shake':''}" style="font-family:var(--mono);font-size:12px;text-align:center;border-color:${bMode==='bad'?'var(--coral)':'var(--border)'}">
+                  ${bMode==='bad' ? '<div style="color:var(--coral);font-weight:700">ValueError: operands could not be broadcast together with shapes (3,4) (3,)</div>' :
+                    (() => {
+                      const g = bMode==='scalar' ? [[7,7,7,7],[7,7,7,7],[7,7,7,7]]
+                              : bMode==='row' ? [[1,2,3,4],[1,2,3,4],[1,2,3,4]]
+                              : bMode==='col' ? [[2,2,2,2],[10,10,10,10],[100,100,100,100]]
+                              : [[2,10,100],[2,10,100],[2,10,100]];
+                      return `<div style="color:var(--muted);margin-bottom:8px">${bMode==='sq'?'Silent bug! (3,3)*(3,) scales COLUMNS instead of rows!':'Resulting Broadcast Grid:'}</div>
+                              <div style="display:inline-flex;flex-direction:column;gap:5px">
+                                ${g.map(r=>`<div class="flex-row" style="justify-content:center">${r.map(v=>`<span class="badge ${bMode==='sq'?'badge-amber':'badge-emerald'}" style="width:44px;justify-content:center">${v}</span>`).join('')}</div>`).join('')}
+                              </div>`;
+                    })()}
+                </div>
+              ` : `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--muted);margin-bottom:8px">Click any cell in 3×4 temps (argmax = 11 → 22.5°C):</div>
+                  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px;text-align:center">
+                    ${temps.map((row, r) => row.map((v, c) => {
+                      const f = r * 4 + c;
+                      const act = f === selFlat;
+                      return `<button onclick="pickF(${f})" style="padding:10px 4px;border-radius:8px;cursor:pointer;font-family:var(--mono);background:${act?'rgba(56,189,248,0.28)':'#0f172a'};border:2px solid ${act?'var(--cyan)':'var(--border)'};color:#fff">
+                        <div style="font-weight:700">${v.toFixed(1)}°</div>
+                        <div style="font-size:10px;color:var(--amber)">flat=${f}</div>
+                      </button>`;
+                    }).join('')).join('')}
+                  </div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;color:var(--emerald)">
+                  flat = ${rSel} * 4 + ${cSel} = <strong>${selFlat}</strong> · np.unravel_index(${selFlat}, (3, 4)) → <strong>(${rSel}, ${cSel})</strong>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='bcast' ? [
+                'grid = np.ones((3, 4))',
+                bMode==='scalar' ? 'grid * 7' :
+                bMode==='row' ? 'grid * np.array([1, 2, 3, 4])' :
+                bMode==='bad' ? 'grid * np.array([2, 10, 100])   # ValueError!' :
+                bMode==='col' ? 'grid * np.array([2, 10, 100]).reshape(3, 1)' :
+                                'np.ones((3, 3)) * np.array([2, 10, 100])  # scales cols!'
+              ] : [
+                'flat = temps.argmax()   # 11',
+                `row, col = np.unravel_index(${selFlat}, temps.shape)`,
+                `print(f"({row}, {col}) -> {temps[row, col]}")`
+              ], bMode==='bad'?-1:2, bMode==='bad'?2:-1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t113b').onclick = () => { tab = 'bcast'; draw(); };
+        document.getElementById('t113f').onclick = () => { tab = 'flat'; draw(); };
+        window.setBM = m => { bMode = m; draw(); };
+        window.pickF = f => { selFlat = f; draw(); };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 11-4: BUILDING & STACKING GRIDS
+    // =========================================================================
+    function mount11_4() {
+      const ws = document.getElementById('ws');
+      let tab = 'stack';
+      let stState = 'base'; // base | vstack | hbad | hgood
+      let fillStep = 14;
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='stack'?'btn-primary':''}" id="t114s">1. vstack vs hstack Gluer</button>
+                <button class="btn ${tab==='build'?'btn-primary':''}" id="t114b">2. zeros / eye &amp; Pre-Allocate</button>
+              </div>
+              ${tab === 'stack' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${stState==='base'?'btn-primary':''}" onclick="setSt('base')">base (2,4)</button>
+                  <button class="btn btn-mono ${stState==='vstack'?'btn-emerald':''}" onclick="setSt('vstack')">np.vstack([base, row])</button>
+                  <button class="btn btn-mono ${stState==='hbad'?'btn-coral':''}" onclick="setSt('hbad')">hstack 1-D col ✗</button>
+                  <button class="btn btn-mono ${stState==='hgood'?'btn-cyan':''}" onclick="setSt('hgood')">hstack reshape(-1,1) ✓</button>
+                </div>
+                <div class="inner-box ${stState==='hbad'?'shake':''}" style="font-family:var(--mono);font-size:12px;text-align:center;border-color:${stState==='hbad'?'var(--coral)':'var(--border)'}">
+                  ${stState==='hbad' ? '<div style="color:var(--coral);font-weight:700">ValueError: all input arrays must have same number of dimensions! (base is 2-D, new_col is 1-D)</div>' :
+                    (() => {
+                      const rows = stState==='base' ? [[0,1,2,3],[10,11,12,13]]
+                                 : stState==='vstack' ? [[0,1,2,3],[10,11,12,13],[20,21,22,23]]
+                                 : [[0,1,2,3,4],[10,11,12,13,14]];
+                      return `<div style="color:var(--cyan);margin-bottom:8px">Shape: (${rows.length}, ${rows[0].length})</div>
+                              <div style="display:inline-flex;flex-direction:column;gap:5px">
+                                ${rows.map((r,ri)=>`<div class="flex-row" style="justify-content:center">${r.map((v,ci)=>{
+                                  const isNew = (stState==='vstack' && ri===2) || (stState==='hgood' && ci===4);
+                                  return `<span class="badge ${isNew?'badge-emerald':'badge-cyan'}" style="width:38px;justify-content:center">${v}</span>`;
+                                }).join('')}</div>`).join('')}
+                              </div>`;
+                    })()}
+                </div>
+              ` : `
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="bFill">Step Pre-Allocate Fill (${fillStep+1}/15)</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;text-align:center">
+                  <div style="color:var(--muted);margin-bottom:8px">filled = np.zeros((3, 5), dtype=int) → filled[i, j] = i * 10 + j</div>
+                  <div style="display:grid;grid-template-columns:repeat(5,1fr);gap:5px">
+                    ${Array.from({length:15}, (_, k) => {
+                      const r = Math.floor(k/5), c = k%5;
+                      const done = k <= fillStep;
+                      return `<div style="padding:8px;border-radius:6px;background:${done?'rgba(52,211,153,0.18)':'#0f172a'};border:1px solid ${done?'var(--emerald)':'var(--border)'}">${done ? r*10+c : 0}</div>`;
+                    }).join('')}
+                  </div>
+                  <div style="color:var(--coral);margin-top:10px;font-size:11px">Remember: np.zeros((2, 3)) works; np.zeros(2, 3) raises TypeError!</div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='stack' ? [
+                'base = np.array([[ 0,  1,  2,  3],',
+                '                 [10, 11, 12, 13]])',
+                stState==='vstack' ? 'np.vstack([base, np.array([20, 21, 22, 23])])' :
+                stState==='hbad' ? 'np.hstack([base, np.array([4, 14])])  # ValueError!' :
+                stState==='hgood' ? 'np.hstack([base, np.array([4, 14]).reshape(-1, 1)])' : 'print(base.shape)  # (2, 4)'
+              ] : [
+                'filled = np.zeros((3, 5), dtype=int)',
+                'for i in range(3):',
+                '    for j in range(5):',
+                '        filled[i, j] = i * 10 + j'
+              ], stState==='hbad'?-1:3, stState==='hbad'?3:-1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t114s').onclick = () => { tab = 'stack'; draw(); };
+        document.getElementById('t114b').onclick = () => { tab = 'build'; draw(); };
+        window.setSt = s => { stState = s; draw(); };
+        const bf = document.getElementById('bFill');
+        if (bf) bf.onclick = () => { fillStep = (fillStep + 1) % 15; draw(); };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 11-5: LECTURE 11 CAPSTONE (STRAIN GAUGES ON A TEST BEAM)
+    // =========================================================================
+    function mount11_5() {
+      const ws = document.getElementById('ws');
+      let tab = 'beam';
+      let bStep = 1;
+      const strain = [
+        [52, 105, 161, 214, 270, 318],
+        [48,  99, 150, 197, 251, 300],
+        [55, 112, 168, 226, 281, 339],
+        [50, 101, 149, 204, 255, 306]
+      ];
+      const corrF = [1.00, 1.05, 0.95, 1.02];
+      const corr = strain.map((r, i) => r.map(v => +(v * corrF[i]).toFixed(1)));
+
+      const stepNotes = [
+        'Step 1: Per-row correction → corrected = strain * correction.reshape(-1, 1) · shape (4, 6)',
+        'Step 2: Peak per gauge (axis=1) → [318.0, 315.0, 322.05, 312.12] · shape (4,)',
+        'Step 3: Mean per load step (axis=0) → [51.16, 104.60, 157.52, 210.89, 265.14, 316.79] · shape (6,)',
+        'Step 4: Highest reading → 322.05 µstrain at gauge row 2, load step 5 (unravel_index)',
+        'Step 5: Slice G2–G3, first 3 steps → corrected[1:3, :3] · shape (2, 3)',
+        'Step 6: Append late gauge G5 → np.vstack([strain, g5]) · shape (5, 6)'
+      ];
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='beam'?'btn-primary':''}" id="t115b">1. 4×6 Strain Gauge Pipeline</button>
+                <button class="btn ${tab==='concat'?'btn-primary':''}" id="t115c">2. np.concatenate &amp; Loop vs axis</button>
+              </div>
+              ${tab === 'beam' ? `
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="b115Step">Next Pipeline Step (${bStep}/6) →</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:11.5px;overflow-x:auto">
+                  <div style="display:grid;grid-template-columns:46px repeat(6,1fr);gap:5px;text-align:center">
+                    <div style="color:var(--dim)">G\\S</div>${[0,1,2,3,4,5].map(c=>`<div style="color:var(--muted)">S${c}</div>`).join('')}
+                    ${corr.map((row, r) => `
+                      <div style="color:var(--cyan)">G${r+1}</div>
+                      ${row.map((v, c) => {
+                        const hi = (bStep===4 && r===2 && c===5) || (bStep===5 && (r===1||r===2) && c<3);
+                        return `<div style="padding:7px 2px;border-radius:6px;background:${hi?'rgba(52,211,153,0.28)':'#0f172a'};border:1px solid ${hi?'var(--emerald)':'var(--border)'};color:#fff">${v}</div>`;
+                      }).join('')}
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;color:var(--emerald)">${stepNotes[bStep - 1]}</div>
+              ` : `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;display:flex;flex-direction:column;gap:10px">
+                  <div><strong style="color:var(--cyan)">np.concatenate([base, row_2d], axis=0)</strong> → adds rows (like vstack, but requires 2-D)</div>
+                  <div><strong style="color:var(--amber)">np.concatenate([base, col_2d], axis=1)</strong> → adds cols (like hstack)</div>
+                  <div><strong style="color:var(--emerald)">Loop vs axis:</strong> <code>[t[i,:].sum() for i in range(rows)]</code> == <code>t.sum(axis=1)</code></div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode([
+                'corrected = strain * correction.reshape(-1, 1)',
+                'corrected.max(axis=1)     # peak per gauge',
+                'corrected.mean(axis=0)    # mean per load step',
+                'g, s = np.unravel_index(corrected.argmax(), corrected.shape)',
+                'corrected[1:3, :3]        # G2-G3, steps 0-2',
+                'all_gauges = np.vstack([strain, g5])  # (5, 6)'
+              ], bStep)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t115b').onclick = () => { tab = 'beam'; draw(); };
+        document.getElementById('t115c').onclick = () => { tab = 'concat'; draw(); };
+        const bs = document.getElementById('b115Step');
+        if (bs) bs.onclick = () => { bStep = bStep >= 6 ? 1 : bStep + 1; draw(); };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 12-1: MATPLOTLIB INTRO (ANATOMY, CONNECT-THE-DOTS & T-X-Y-L-G)
+    // =========================================================================
+    function mount12_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'dots';
+      let nPts = 10;
+      let useX = true;
+      let chk = { T: true, X: true, Y: false, L: false, G: true };
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='dots'?'btn-primary':''}" id="t121d">1. Connect-the-Dots &amp; Fence-Post</button>
+                <button class="btn ${tab==='anat'?'btn-primary':''}" id="t121a">2. Figure vs Axes Anatomy</button>
+                <button class="btn ${tab==='txylg'?'btn-primary':''}" id="t121c">3. T-X-Y-L-G plot_report()</button>
+              </div>
+              ${tab === 'dots' ? `
+                <div class="inner-box"><canvas id="c121"></canvas></div>
+                <div class="flex-between inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-row">
+                    ${[5, 10, 20, 100].map(n => `<button class="btn btn-mono ${nPts===n?'btn-primary':''}" onclick="setNP(${n})">n=${n}</button>`).join('')}
+                  </div>
+                  <label class="flex-row" style="cursor:pointer"><input id="chkUseX" type="checkbox" ${useX?'checked':''}/> Pass t (time) as x</label>
+                </div>
+                <div style="font-family:var(--mono);font-size:12px;color:var(--emerald)">
+                  np.linspace(0, 10, ${nPts}) → ${nPts - 1} segments · gap = 10 / ${nPts - 1} = <strong>${(10 / (nPts - 1)).toFixed(4)} s</strong>
+                </div>
+              ` : tab === 'anat' ? `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;border:2px dashed var(--emerald)">
+                  <div style="color:var(--emerald);font-weight:700;margin-bottom:8px">FIGURE (The Poster Board — fig.suptitle, figsize)</div>
+                  <div class="inner-box" style="border:2px solid var(--cyan)">
+                    <div style="color:var(--cyan);font-weight:700;margin-bottom:8px">AXES (One Complete Graph — NOT plural of axis!)</div>
+                    <div class="grid-3">
+                      <span class="badge badge-amber">Title (plt.title)</span>
+                      <span class="badge badge-cyan">X-Label (plt.xlabel)</span>
+                      <span class="badge badge-cyan">Y-Label (plt.ylabel)</span>
+                      <span class="badge badge-emerald">Legend (label= + legend())</span>
+                      <span class="badge badge-violet">Grid (plt.grid(True))</span>
+                      <span class="badge">Tick Labels</span>
+                    </div>
+                  </div>
+                </div>
+              ` : `
+                <div class="flex-row">
+                  ${[['T','Title'],['X','X-label'],['Y','Y-label'],['L','label= + legend()'],['G','Grid']].map(([k,lbl]) =>
+                    `<button class="btn ${chk[k]?'btn-emerald':'btn-coral'}" onclick="togChk('${k}')">${chk[k]?'[ OK ]':'[MISS]'} ${lbl}</button>`
+                  ).join('')}
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--cyan);margin-bottom:6px">plot_report() output:</div>
+                  ${[['T','title   : "ENV-3A temperature"'],['X','x-label : "time (s)"'],['Y','y-label : "temperature (C)"'],['L','legend  : ["ENV-3A"]'],['G','grid    : True']].map(([k,txt]) =>
+                    `<div style="color:${chk[k]?'var(--emerald)':'var(--coral)'}">${chk[k]?'  [ OK ]  ':'  [MISS]  '}${txt}</div>`
+                  ).join('')}
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode([
+                `t = np.linspace(0, 10, ${nPts})`,
+                'y = 22.8 + 0.5 * np.sin(t)',
+                useX ? 'plt.plot(t, y, marker="o", label="ENV-3A")' : 'plt.plot(y, marker="o")  # x is 0,1,2...',
+                chk.T ? 'plt.title("ENV-3A temperature")' : '# missing plt.title(...)',
+                chk.X ? 'plt.xlabel("time (s)")' : '# missing plt.xlabel(...)',
+                chk.Y ? 'plt.ylabel("temperature (C)")' : '# missing plt.ylabel(...)',
+                chk.L ? 'plt.legend()' : '# missing plt.legend()',
+                chk.G ? 'plt.grid(True)' : '# missing plt.grid(True)',
+                'plt.show()'
+              ], tab==='dots'?3:7)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t121d').onclick = () => { tab = 'dots'; draw(); };
+        document.getElementById('t121a').onclick = () => { tab = 'anat'; draw(); };
+        document.getElementById('t121c').onclick = () => { tab = 'txylg'; draw(); };
+        window.setNP = n => { nPts = n; draw(); };
+        window.togChk = k => { chk[k] = !chk[k]; draw(); };
+        const ux = document.getElementById('chkUseX');
+        if (ux) ux.onchange = e => { useX = e.target.checked; draw(); };
+
+        if (tab === 'dots') {
+          const canvas = document.getElementById('c121');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 200);
+            ctx.clearRect(0, 0, w, h);
+            const padL = 44, padR = 20, padT = 20, padB = 34;
+            const pw = w - padL - padR, ph = h - padT - padB;
+            // Grid
+            ctx.strokeStyle = '#1e2d4a'; ctx.lineWidth = 1;
+            for (let i = 0; i <= 4; i++) {
+              const y = padT + (i / 4) * ph;
+              ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+            }
+            // Curve
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let i = 0; i < nPts; i++) {
+              const t = (i / (nPts - 1)) * 10;
+              const val = 22.8 + 0.5 * Math.sin(t);
+              const px = padL + (i / (nPts - 1)) * pw;
+              const py = padT + ph - ((val - 22.2) / 1.2) * ph;
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            if (nPts <= 25) {
+              ctx.fillStyle = '#fbbf24';
+              for (let i = 0; i < nPts; i++) {
+                const t = (i / (nPts - 1)) * 10;
+                const val = 22.8 + 0.5 * Math.sin(t);
+                const px = padL + (i / (nPts - 1)) * pw;
+                const py = padT + ph - ((val - 22.2) / 1.2) * ph;
+                ctx.beginPath(); ctx.arc(px, py, 4, 0, Math.PI * 2); ctx.fill();
+              }
+            }
+            ctx.fillStyle = '#94a3b8'; ctx.font = '11px monospace'; ctx.textAlign = 'center';
+            ctx.fillText(useX ? 'time (s)  [0 .. 10]' : `sample number  [0 .. ${nPts - 1}]`, padL + pw / 2, h - 8);
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 12-2: MATPLOTLIB STYLING & WHITEBOARD
+    // =========================================================================
+    function mount12_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'style';
+      let color = '#34d399', lstyle = '--', lwidth = 2.5, marker = 'o', msize = 7;
+      let splitShow = false;
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='style'?'btn-primary':''}" id="t122s">1. Live Style Swatch Customizer</button>
+                <button class="btn ${tab==='board'?'btn-primary':''}" id="t122b">2. Whiteboard plt.show() Simulator</button>
+              </div>
+              ${tab === 'style' ? `
+                <div class="inner-box"><canvas id="c122"></canvas></div>
+                <div class="grid-3 inner-box" style="font-family:var(--mono);font-size:11.5px">
+                  <div><label>color</label>
+                    <select id="stCol">
+                      <option value="#34d399" ${color==='#34d399'?'selected':''}>forestgreen</option>
+                      <option value="#38bdf8" ${color==='#38bdf8'?'selected':''}>steelblue</option>
+                      <option value="#f87171" ${color==='#f87171'?'selected':''}>crimson</option>
+                      <option value="#fbbf24" ${color==='#fbbf24'?'selected':''}>amber</option>
+                    </select>
+                  </div>
+                  <div><label>linestyle</label>
+                    <select id="stLs">${['-','--',':','-.',''].map(s=>`<option value="${s}" ${lstyle===s?'selected':''}>"${s}"</option>`).join('')}</select>
+                  </div>
+                  <div><label>marker</label>
+                    <select id="stMk">${['o','s','^','x',''].map(m=>`<option value="${m}" ${marker===m?'selected':''}>"${m}"</option>`).join('')}</select>
+                  </div>
+                  <div><label>linewidth (${lwidth})</label><input id="stLw" type="range" min="1" max="5" step="0.5" value="${lwidth}" /></div>
+                  <div><label>markersize (${msize})</label><input id="stMs" type="range" min="3" max="11" value="${msize}" /></div>
+                  <div style="display:flex;align-items:center;color:var(--amber);font-size:10.5px">Note: plt.plot uses markersize=, NOT s=!</div>
+                </div>
+              ` : `
+                <div class="flex-row">
+                  <button class="btn ${!splitShow?'btn-emerald':''}" id="bOneFig">plot P, plot Q, plot R, show() → 1 Figure</button>
+                  <button class="btn ${splitShow?'btn-coral':''}" id="bTwoFig">plot P, show(), plot Q, show() → 2 Figures</button>
+                </div>
+                <div class="${splitShow?'grid-2':''}">
+                  <div class="inner-box" style="font-family:var(--mono);font-size:12px;text-align:center">
+                    <div style="color:var(--cyan);margin-bottom:6px">${splitShow ? 'Figure 1 (wiped after show!)' : 'Single Whiteboard — All 3 Rooms'}</div>
+                    <div class="flex-row" style="justify-content:center">
+                      <span class="badge badge-cyan">― room P</span>
+                      ${!splitShow ? '<span class="badge badge-amber">― room Q</span><span class="badge badge-emerald">― room R</span>' : ''}
+                    </div>
+                  </div>
+                  ${splitShow ? `
+                    <div class="inner-box" style="font-family:var(--mono);font-size:12px;text-align:center">
+                      <div style="color:var(--amber);margin-bottom:6px">Figure 2 (separate picture!)</div>
+                      <span class="badge badge-amber">― room Q</span>
+                    </div>` : ''}
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='style' ? [
+                'plt.plot(t, y,',
+                `         linestyle="${lstyle}",`,
+                `         linewidth=${lwidth},`,
+                `         marker="${marker}",`,
+                `         markersize=${msize},`,
+                '         label="room S")',
+                'plt.legend(); plt.grid(True); plt.show()'
+              ] : splitShow ? [
+                'plt.plot(t, y_p, label="room P")',
+                'plt.show()   # wipes whiteboard!',
+                'plt.plot(t, y_q, label="room Q")',
+                'plt.legend(); plt.show()'
+              ] : [
+                'plt.plot(t, y_p, label="room P")',
+                'plt.plot(t, y_q, label="room Q")',
+                'plt.plot(t, y_r, label="room R")',
+                'plt.legend(); plt.show()  # 1 figure!'
+              ], 2)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t122s').onclick = () => { tab = 'style'; draw(); };
+        document.getElementById('t122b').onclick = () => { tab = 'board'; draw(); };
+        if (tab === 'style') {
+          document.getElementById('stCol').onchange = e => { color = e.target.value; draw(); };
+          document.getElementById('stLs').onchange = e => { lstyle = e.target.value; draw(); };
+          document.getElementById('stMk').onchange = e => { marker = e.target.value; draw(); };
+          document.getElementById('stLw').oninput = e => { lwidth = +e.target.value; draw(); };
+          document.getElementById('stMs').oninput = e => { msize = +e.target.value; draw(); };
+          const canvas = document.getElementById('c122');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 185);
+            ctx.clearRect(0, 0, w, h);
+            const pts = Array.from({length: 12}, (_, i) => {
+              const t = (i / 11) * 10;
+              return [30 + (i / 11) * (w - 60), 92 - Math.cos(t) * 52];
+            });
+            if (lstyle !== '') {
+              ctx.strokeStyle = color; ctx.lineWidth = lwidth;
+              ctx.setLineDash(lstyle==='--'?[10,6]:lstyle===':'?[3,5]:lstyle==='-.'?[10,4,2,4]:[]);
+              ctx.beginPath();
+              pts.forEach(([x,y], i) => i===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y));
+              ctx.stroke(); ctx.setLineDash([]);
+            }
+            if (marker !== '') {
+              ctx.fillStyle = color; ctx.strokeStyle = color; ctx.lineWidth = 2;
+              pts.forEach(([x,y]) => {
+                if (marker === 'o') { ctx.beginPath(); ctx.arc(x, y, msize * 0.7, 0, Math.PI * 2); ctx.fill(); }
+                else if (marker === 's') { ctx.fillRect(x - msize*0.6, y - msize*0.6, msize*1.2, msize*1.2); }
+                else if (marker === '^') { ctx.beginPath(); ctx.moveTo(x, y - msize*0.8); ctx.lineTo(x - msize*0.7, y + msize*0.6); ctx.lineTo(x + msize*0.7, y + msize*0.6); ctx.closePath(); ctx.fill(); }
+                else if (marker === 'x') { const r = msize*0.6; ctx.beginPath(); ctx.moveTo(x-r,y-r); ctx.lineTo(x+r,y+r); ctx.moveTo(x+r,y-r); ctx.lineTo(x-r,y+r); ctx.stroke(); }
+              });
+            }
+          });
+        } else {
+          document.getElementById('bOneFig').onclick = () => { splitShow = false; draw(); };
+          document.getElementById('bTwoFig').onclick = () => { splitShow = true; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 12-3: CHART TYPES & LAYERED PLOTS
+    // =========================================================================
+    function mount12_3() {
+      const ws = document.getElementById('ws');
+      let tab = 'layers';
+      let scatterRight = true;
+      let barZoom = true;
+      let layers = { line: true, dots: true, refs: true, grid: true };
+      let zOrder = 3; // 1 or 3
+
+      const thick = [2.1, 1.6, 2.8, 1.9, 2.5, 1.7, 2.3, 2.0, 2.6, 1.8];
+      const strg  = [236, 205, 296, 231, 268, 196, 259, 214, 290, 225];
+      const press = [4.1, 4.4, 5.3, 4.6, 3.6, 4.2, 5.1, 4.5];
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='layers'?'btn-primary':''}" id="t123l">1. Layered Plot &amp; zorder</button>
+                <button class="btn ${tab==='scat'?'btn-primary':''}" id="t123s">2. Line vs Scatter</button>
+                <button class="btn ${tab==='bar'?'btn-primary':''}" id="t123b">3. Bar Chart ylim Zoom</button>
+              </div>
+              <div class="inner-box"><canvas id="c123"></canvas></div>
+              ${tab === 'layers' ? `
+                <div class="flex-row">
+                  <button class="btn ${layers.line?'btn-cyan':''}" onclick="togL('line')">Layer 1: Line</button>
+                  <button class="btn ${layers.dots?'btn-coral':''}" onclick="togL('dots')">Layer 2: Mask Dots</button>
+                  <button class="btn ${layers.refs?'btn-amber':''}" onclick="togL('refs')">Layer 3: axhline Limits</button>
+                  <button class="btn ${layers.grid?'btn-emerald':''}" onclick="togL('grid')">Layer 4: Grid</button>
+                  <button class="btn btn-violet btn-mono" id="bZord">zorder=${zOrder} (${zOrder===3?'Dots ON TOP':'Line ON TOP'})</button>
+                </div>
+              ` : tab === 'scat' ? `
+                <div class="flex-row">
+                  <button class="btn ${!scatterRight?'btn-coral':''}" id="bBadLine">WRONG: plt.plot (scribble)</button>
+                  <button class="btn ${scatterRight?'btn-emerald':''}" id="bGoodScat">RIGHT: plt.scatter (trend)</button>
+                </div>
+              ` : `
+                <div class="flex-row">
+                  <button class="btn ${!barZoom?'btn-cyan':''}" id="bBar0">y starts at 0 (honest scale)</button>
+                  <button class="btn ${barZoom?'btn-amber':''}" id="bBarZ">ylim(20.5, 21.7) + value labels</button>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='layers' ? [
+                'too_far = (pressure < 3.8) | (pressure > 5.0)',
+                layers.line ? 'plt.plot(t, pressure, linewidth=4)' : '# Layer 1 hidden',
+                layers.dots ? `plt.scatter(t[too_far], pressure[too_far], color="red", zorder=${zOrder})` : '# Layer 2 hidden',
+                layers.refs ? 'plt.axhline(3.8, ls="--"); plt.axhline(5.0, ls="--")' : '# Layer 3 hidden',
+                layers.grid ? 'plt.grid(True); plt.show()' : 'plt.show()'
+              ] : tab==='scat' ? [
+                scatterRight ? 'plt.scatter(thick, strength)  # RIGHT!' : 'plt.plot(thick, strength, marker="o")  # scribble!'
+              ] : [
+                'plt.bar(["room P","room Q","room R"], [21.02, 21.51, 20.86])',
+                barZoom ? 'plt.ylim(20.5, 21.7)  # print values with ha="center"!' : '# default y starts at 0'
+              ], 3)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t123l').onclick = () => { tab = 'layers'; draw(); };
+        document.getElementById('t123s').onclick = () => { tab = 'scat'; draw(); };
+        document.getElementById('t123b').onclick = () => { tab = 'bar'; draw(); };
+        window.togL = k => { layers[k] = !layers[k]; draw(); };
+        const bz = document.getElementById('bZord');
+        if (bz) bz.onclick = () => { zOrder = zOrder === 3 ? 1 : 3; draw(); };
+        const bb = document.getElementById('bBadLine'), bg = document.getElementById('bGoodScat');
+        if (bb) bb.onclick = () => { scatterRight = false; draw(); };
+        if (bg) bg.onclick = () => { scatterRight = true; draw(); };
+        const b0 = document.getElementById('bBar0'), bZ = document.getElementById('bBarZ');
+        if (b0) b0.onclick = () => { barZoom = false; draw(); };
+        if (bZ) bZ.onclick = () => { barZoom = true; draw(); };
+
+        const canvas = document.getElementById('c123');
+        startRAF(() => {
+          const { ctx, w, h } = setupCanvas(canvas, 210);
+          ctx.clearRect(0, 0, w, h);
+          const pad = 38;
+          if (tab === 'layers') {
+            const toX = i => pad + (i / 7) * (w - pad * 2);
+            const toY = v => h - 26 - ((v - 3.3) / 2.3) * (h - 48);
+            if (layers.grid) {
+              ctx.strokeStyle = '#1e2d4a'; ctx.lineWidth = 1;
+              [3.5, 4.0, 4.5, 5.0, 5.5].forEach(v => { ctx.beginPath(); ctx.moveTo(pad, toY(v)); ctx.lineTo(w - pad, toY(v)); ctx.stroke(); });
+            }
+            if (layers.refs) {
+              ctx.strokeStyle = '#fbbf24'; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5;
+              [3.8, 5.0].forEach(v => { ctx.beginPath(); ctx.moveTo(pad, toY(v)); ctx.lineTo(w - pad, toY(v)); ctx.stroke(); });
+              ctx.setLineDash([]);
+            }
+            const drawLine = () => {
+              if (!layers.line) return;
+              ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 5;
+              ctx.beginPath();
+              press.forEach((v, i) => i===0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v)));
+              ctx.stroke();
+            };
+            const drawDots = () => {
+              if (!layers.dots) return;
+              ctx.fillStyle = '#f87171';
+              press.forEach((v, i) => {
+                if (v < 3.8 || v > 5.0) { ctx.beginPath(); ctx.arc(toX(i), toY(v), 9, 0, Math.PI * 2); ctx.fill(); }
+              });
+            };
+            if (zOrder === 1) { drawDots(); drawLine(); } else { drawLine(); drawDots(); }
+          } else if (tab === 'scat') {
+            const toX = v => pad + ((v - 1.5) / 1.4) * (w - pad * 2);
+            const toY = v => h - 28 - ((v - 185) / 120) * (h - 48);
+            if (!scatterRight) {
+              ctx.strokeStyle = '#f87171'; ctx.lineWidth = 2;
+              ctx.beginPath();
+              thick.forEach((x, i) => i===0 ? ctx.moveTo(toX(x), toY(strg[i])) : ctx.lineTo(toX(x), toY(strg[i])));
+              ctx.stroke();
+            }
+            ctx.fillStyle = scatterRight ? '#34d399' : '#f87171';
+            thick.forEach((x, i) => { ctx.beginPath(); ctx.arc(toX(x), toY(strg[i]), 5.5, 0, Math.PI * 2); ctx.fill(); });
+          } else {
+            const vals = [21.02, 21.51, 20.86], names = ['room P', 'room Q', 'room R'];
+            const minY = barZoom ? 20.5 : 0, maxY = barZoom ? 21.7 : 25;
+            const bw = 64;
+            vals.forEach((v, i) => {
+              const cx = (w / 4) * (i + 1);
+              const bh = ((v - minY) / (maxY - minY)) * (h - 60);
+              const y = h - 30 - bh;
+              ctx.fillStyle = '#38bdf8';
+              ctx.fillRect(cx - bw / 2, y, bw, bh);
+              ctx.fillStyle = '#fff'; ctx.font = '700 11px monospace'; ctx.textAlign = 'center';
+              ctx.fillText(v.toFixed(2), cx, y - 6);
+              ctx.fillStyle = '#94a3b8'; ctx.fillText(names[i], cx, h - 10);
+            });
+          }
+        });
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener('load', () => {
+      renderSidebar();
+      updateProgress();
+      renderModule(MODULES[0]);
+    });
+  </script>
+
+<!-- Back to Course Hub button -->
+<style>
+  .hub-back-btn {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 9999;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 8px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transition: background 0.15s, transform 0.15s;
+  }
+  .hub-back-btn:hover {
+    background: rgba(30, 41, 59, 0.98);
+    color: #7dd3fc;
+    transform: translateY(-1px);
+  }
+</style>
+<a href="index.html" class="hub-back-btn" title="Return to Engineering 10 Course Hub">← Course Hub</a>
+
+</body>
+</html>

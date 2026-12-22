@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering 10: Python Animated Lab — Lectures 14–15 (pandas)</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #111a2e;
+      --card: #16223a;
+      --border: #1e2d4a;
+      --border-hi: #33486e;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #38bdf8;
+      --amber: #fbbf24;
+      --emerald: #34d399;
+      --rose: #fb7185;
+      --violet: #a78bfa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+      background-size: 32px 32px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 4px; }
+
+    /* Shell */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.65); z-index: 45;
+    }
+    .sidebar {
+      width: 288px; flex-shrink: 0;
+      background: rgba(17, 26, 46, 0.98);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh;
+      z-index: 50; transition: transform 0.2s ease, width 0.2s ease;
+    }
+    .sidebar.collapsed { display: none; }
+    .sidebar-head { padding: 18px 18px 14px; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #a78bfa);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-weight: 800; color: #0b1220; font-size: 13px;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
+    }
+    .brand h1 { font-size: 14px; font-weight: 800; color: #fff; }
+    .brand p { font-size: 11px; color: var(--cyan); font-family: var(--mono); }
+    .prog-wrap { margin-top: 12px; }
+    .prog-row { display: flex; justify-content: space-between; font-size: 11px; font-family: var(--mono); margin-bottom: 5px; }
+    .prog-track { height: 7px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--emerald)); transition: width 0.4s ease; }
+
+    .sidebar-nav { flex: 1; overflow-y: auto; padding: 12px; }
+    .nav-group { margin-bottom: 14px; }
+    .nav-group-title {
+      font-size: 10px; font-family: var(--mono); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim);
+      padding: 0 8px 6px;
+    }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent;
+      border: 1px solid transparent; border-radius: 10px;
+      padding: 10px 10px; margin-bottom: 5px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      color: var(--text); transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: rgba(30, 45, 74, 0.7); }
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+    .nav-btn .t { font-size: 12.5px; font-weight: 600; }
+    .nav-btn .f { font-size: 10px; font-family: var(--mono); color: var(--dim); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-hi); flex-shrink: 0; }
+    .dot.active { background: var(--cyan); }
+    .check-badge {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(52, 211, 153, 0.22); color: var(--emerald);
+      font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    /* Main Column & Top Bar */
+    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .top-bar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 18, 32, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .main-stage { flex: 1; padding: 22px; max-width: 1360px; margin: 0 auto; width: 100%; }
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    }
+    .inner-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
+    }
+    .split-grid { display: grid; grid-template-columns: 7fr 5fr; gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .flex-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .flex-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+    /* Typography & Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 99px; font-size: 11px; font-family: var(--mono); font-weight: 600;
+      border: 1px solid var(--border-hi); background: rgba(22, 34, 58, 0.85); color: var(--text);
+    }
+    .badge-cyan { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.4); color: var(--cyan); }
+    .badge-amber { background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.4); color: var(--amber); }
+    .badge-emerald { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.4); color: var(--emerald); }
+    .badge-rose { background: rgba(251, 113, 133, 0.14); border-color: rgba(251, 113, 133, 0.4); color: var(--rose); }
+    .badge-violet { background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.4); color: var(--violet); }
+
+    h2.mod-title { font-size: 21px; font-weight: 800; color: #fff; margin: 6px 0 8px; }
+    .sec-label { font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--cyan); font-weight: 700; margin-bottom: 10px; }
+
+    /* Buttons & Inputs */
+    .btn {
+      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border-hi); background: var(--card); color: var(--text);
+      cursor: pointer; transition: all 0.15s ease; font-family: var(--sans);
+    }
+    .btn:hover { background: #1e2f50; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-mono { font-family: var(--mono); }
+    .btn-primary { background: var(--cyan); color: #082f49; border-color: var(--cyan); font-weight: 700; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-amber { background: rgba(251, 191, 36, 0.18); color: #fde68a; border-color: rgba(251, 191, 36, 0.45); }
+    .btn-emerald { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.45); }
+    .btn-rose { background: rgba(251, 113, 133, 0.18); color: #fecdd3; border-color: rgba(251, 113, 133, 0.45); }
+    .btn-violet { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.45); }
+
+    input[type="text"], input[type="number"], select {
+      background: var(--bg); border: 1px solid var(--border-hi); color: #fff;
+      border-radius: 8px; padding: 7px 10px; font-family: var(--mono); font-size: 13px;
+      outline: none; width: 100%;
+    }
+    input[type="text"]:focus, select:focus { border-color: var(--cyan); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+
+    /* Data Tables */
+    .df-wrap { overflow-x: auto; border-radius: 10px; border: 1px solid var(--border); background: var(--bg); }
+    table.df-table { width: 100%; border-collapse: collapse; font-family: var(--mono); font-size: 11.5px; }
+    table.df-table th {
+      background: var(--card); color: var(--cyan); font-weight: 700;
+      text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--border-hi); white-space: nowrap;
+    }
+    table.df-table td {
+      padding: 5px 10px; border-bottom: 1px solid rgba(30, 45, 74, 0.65); white-space: nowrap;
+    }
+    table.df-table tr.row-dim { opacity: 0.28; text-decoration: line-through; }
+    table.df-table tr.row-hi { background: rgba(56, 189, 248, 0.14); }
+    table.df-table tr.row-err { background: rgba(251, 113, 133, 0.15); }
+    table.df-table tr.row-ok { background: rgba(52, 211, 153, 0.12); }
+    table.df-table tr.row-scan { background: rgba(56, 189, 248, 0.28); outline: 1px solid var(--cyan); }
+    .idx-col { color: var(--dim); font-weight: 700; border-right: 1px solid var(--border); }
+
+    /* Code Panel */
+    .code-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 0; overflow-x: auto;
+      font-family: var(--mono); font-size: 12px; line-height: 1.65;
+    }
+    .code-line {
+      display: flex; gap: 12px; padding: 1px 12px;
+      border-left: 3px solid transparent; transition: background 0.18s;
+    }
+    .code-line.active { background: rgba(56, 189, 248, 0.14); border-left-color: var(--cyan); }
+    .code-line.err { background: rgba(251, 113, 133, 0.18); border-left-color: var(--rose); }
+    .ln { color: #475569; width: 20px; text-align: right; user-select: none; flex-shrink: 0; }
+    .kw { color: #c084fc; font-weight: 600; }
+    .fn { color: #7dd3fc; }
+    .str { color: #6ee7b7; }
+    .num { color: #fde68a; }
+    .cmt { color: #64748b; font-style: italic; }
+
+    .self-check code {
+      font-family: var(--mono); font-size: 12px; background: rgba(15, 23, 42, 0.85);
+      padding: 1px 5px; border-radius: 4px; color: #7dd3fc;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.38s ease; }
+
+    canvas { display: block; width: 100%; border-radius: 10px; }
+
+    @media (max-width: 1060px) { .split-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) {
+      .sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); display: flex; }
+      .sidebar-backdrop.open { display: block; }
+      .main-stage { padding: 14px; }
+      .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-shell">
+    <div id="backdrop" class="sidebar-backdrop"></div>
+
+    <!-- Collapsible Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-head">
+        <div class="brand">
+          <div class="brand-icon">pd</div>
+          <div>
+            <h1>Engineering 10</h1>
+            <p>Spring 2027 · pandas Lab</p>
+          </div>
+        </div>
+        <div class="prog-wrap">
+          <div class="prog-row">
+            <span style="color:var(--muted)">Lab Mastery</span>
+            <span id="progText" style="color:var(--emerald);font-weight:700">0 / 6 Solved</span>
+          </div>
+          <div class="prog-track"><div id="progFill" class="prog-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+      <nav id="sidebarNav" class="sidebar-nav"></nav>
+      <div style="padding:12px 16px;border-top:1px solid var(--border);font-size:11px;font-family:var(--mono);color:var(--dim);display:flex;justify-content:space-between;">
+        <span>Offline-Ready</span>
+        <span style="color:var(--cyan)">Zero CDNs</span>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <!-- Top Bar -->
+      <header class="top-bar">
+        <div class="flex-row">
+          <button id="menuBtn" class="btn btn-mono" aria-label="Toggle Sidebar">☰</button>
+          <span id="topTopicBadge" class="badge badge-cyan">14-1 · pandas-intro</span>
+        </div>
+        <div class="flex-row">
+          <button id="btnPrev" class="btn btn-mono">← Prev</button>
+          <button id="btnNext" class="btn btn-mono btn-primary">Next →</button>
+        </div>
+      </header>
+
+      <!-- Main Stage -->
+      <main class="main-stage">
+        <div id="stage" class="stack"></div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // SHARED DATASETS (EXACT FROM LECTURE 14 & 15 NOTEBOOKS)
+    // =========================================================================
+    const BEAM_TESTS = [
+      { idx: 0, test_id: 'T01', beam: 'B1', material: 'steel',    load_kn: 10, deflection_mm: 2.1 },
+      { idx: 1, test_id: 'T02', beam: 'B2', material: 'aluminum', load_kn: 10, deflection_mm: 5.8 },
+      { idx: 2, test_id: 'T03', beam: 'B3', material: 'steel',    load_kn: 10, deflection_mm: 2.3 },
+      { idx: 3, test_id: 'T04', beam: 'B4', material: 'aluminum', load_kn: 10, deflection_mm: 6.1 },
+      { idx: 4, test_id: 'T05', beam: 'B1', material: 'steel',    load_kn: 20, deflection_mm: 4.3 },
+      { idx: 5, test_id: 'T06', beam: 'B2', material: 'aluminum', load_kn: 20, deflection_mm: 11.9 },
+      { idx: 6, test_id: 'T07', beam: 'B3', material: 'steel',    load_kn: 20, deflection_mm: 4.5 },
+      { idx: 7, test_id: 'T08', beam: 'B4', material: 'aluminum', load_kn: 20, deflection_mm: 12.4 }
+    ];
+
+    const RIVER_RAW = [
+      { idx: 0,  date: '2026-09-01', station: 'Upper',  reading_num: 1, do_mg_l: '8.42', probe_offset:  0.10 },
+      { idx: 1,  date: '2026-09-01', station: 'Upper',  reading_num: 2, do_mg_l: '8.37', probe_offset:  0.10 },
+      { idx: 2,  date: '2026-09-01', station: 'Mill',   reading_num: 1, do_mg_l: '7.15', probe_offset: -0.05 },
+      { idx: 3,  date: '2026-09-01', station: ' Mill',  reading_num: 2, do_mg_l: '7.22', probe_offset: -0.05 },
+      { idx: 4,  date: '2026-09-01', station: 'Lower',  reading_num: 1, do_mg_l: '6.31', probe_offset:  0.00 },
+      { idx: 5,  date: '2026-09-01', station: 'Lower',  reading_num: 2, do_mg_l: '6.28', probe_offset:  0.00 },
+      { idx: 6,  date: '2026-09-02', station: 'upper',  reading_num: 1, do_mg_l: '8.51', probe_offset:  0.10 },
+      { idx: 7,  date: '2026-09-02', station: 'Upper',  reading_num: 2, do_mg_l: '',     probe_offset:  0.10 },
+      { idx: 8,  date: '2026-09-02', station: 'Mill',   reading_num: 1, do_mg_l: '7.04', probe_offset: -0.05 },
+      { idx: 9,  date: '2026-09-02', station: 'Mill',   reading_num: 2, do_mg_l: '6.98', probe_offset: -0.05 },
+      { idx: 10, date: '2026-09-02', station: 'Lower',  reading_num: 1, do_mg_l: '-999', probe_offset:  0.00 },
+      { idx: 11, date: '2026-09-02', station: 'Lower',  reading_num: 2, do_mg_l: '6.12', probe_offset:  0.00 },
+      { idx: 12, date: '2026-09-02', station: 'Lower',  reading_num: 2, do_mg_l: '6.12', probe_offset:  0.00 },
+      { idx: 13, date: '2026-09-03', station: 'Upper',  reading_num: 1, do_mg_l: '8.33', probe_offset:  0.10 },
+      { idx: 14, date: '2026-09-03', station: 'Upper',  reading_num: 2, do_mg_l: '8.29', probe_offset:  0.10 },
+      { idx: 15, date: '2026-09-03', station: 'Upper ', reading_num: 2, do_mg_l: '8.29', probe_offset:  0.10 },
+      { idx: 16, date: '2026-09-03', station: 'mill',   reading_num: 1, do_mg_l: 'n/a',  probe_offset: -0.05 },
+      { idx: 17, date: '2026-09-03', station: 'Mill',   reading_num: 2, do_mg_l: '--',   probe_offset: -0.05 },
+      { idx: 18, date: '2026-09-03', station: 'LOWER ', reading_num: 1, do_mg_l: '5.87', probe_offset:  0.00 },
+      { idx: 19, date: '2026-09-03', station: 'Lower',  reading_num: 2, do_mg_l: '5.79', probe_offset:  0.00 }
+    ];
+
+    const RIVER_CLEAN = [
+      { idx: 0,  date: '2026-09-01', station: 'Upper', reading_num: 1, do_mg_l: 8.42, probe_offset:  0.10, do_corrected: 8.52 },
+      { idx: 1,  date: '2026-09-01', station: 'Upper', reading_num: 2, do_mg_l: 8.37, probe_offset:  0.10, do_corrected: 8.47 },
+      { idx: 2,  date: '2026-09-01', station: 'Mill',  reading_num: 1, do_mg_l: 7.15, probe_offset: -0.05, do_corrected: 7.10 },
+      { idx: 3,  date: '2026-09-01', station: 'Mill',  reading_num: 2, do_mg_l: 7.22, probe_offset: -0.05, do_corrected: 7.17 },
+      { idx: 4,  date: '2026-09-01', station: 'Lower', reading_num: 1, do_mg_l: 6.31, probe_offset:  0.00, do_corrected: 6.31 },
+      { idx: 5,  date: '2026-09-01', station: 'Lower', reading_num: 2, do_mg_l: 6.28, probe_offset:  0.00, do_corrected: 6.28 },
+      { idx: 6,  date: '2026-09-02', station: 'Upper', reading_num: 1, do_mg_l: 8.51, probe_offset:  0.10, do_corrected: 8.61 },
+      { idx: 7,  date: '2026-09-02', station: 'Mill',  reading_num: 1, do_mg_l: 7.04, probe_offset: -0.05, do_corrected: 6.99 },
+      { idx: 8,  date: '2026-09-02', station: 'Mill',  reading_num: 2, do_mg_l: 6.98, probe_offset: -0.05, do_corrected: 6.93 },
+      { idx: 9,  date: '2026-09-02', station: 'Lower', reading_num: 2, do_mg_l: 6.12, probe_offset:  0.00, do_corrected: 6.12 },
+      { idx: 10, date: '2026-09-03', station: 'Upper', reading_num: 1, do_mg_l: 8.33, probe_offset:  0.10, do_corrected: 8.43 },
+      { idx: 11, date: '2026-09-03', station: 'Upper', reading_num: 2, do_mg_l: 8.29, probe_offset:  0.10, do_corrected: 8.39 },
+      { idx: 12, date: '2026-09-03', station: 'Lower', reading_num: 1, do_mg_l: 5.87, probe_offset:  0.00, do_corrected: 5.87 },
+      { idx: 13, date: '2026-09-03', station: 'Lower', reading_num: 2, do_mg_l: 5.79, probe_offset:  0.00, do_corrected: 5.79 }
+    ];
+
+    // =========================================================================
+    // CORE APP STATE & HELPERS
+    // =========================================================================
+    const app = {
+      currentId: '14-1',
+      done: JSON.parse(localStorage.getItem('eng10_l14_15_done') || '{}'),
+      rafs: [],
+      timers: []
+    };
+
+    function clearLoops() {
+      app.rafs.forEach(id => cancelAnimationFrame(id));
+      app.rafs = [];
+      app.timers.forEach(id => clearInterval(id));
+      app.timers = [];
+    }
+
+    function startRAF(fn) {
+      let alive = true;
+      function tick(ts) {
+        if (!alive) return;
+        fn(ts);
+        app.rafs.push(requestAnimationFrame(tick));
+      }
+      app.rafs.push(requestAnimationFrame(tick));
+      return () => { alive = false; };
+    }
+
+    function setupCanvas(canvas, h = 230) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(280, canvas.parentElement.getBoundingClientRect().width - 2);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.height = h + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function hlPy(line) {
+      const esc = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const idx = esc.indexOf('#');
+      let c = idx >= 0 ? esc.slice(0, idx) : esc;
+      const cmt = idx >= 0 ? `<span class="cmt">${esc.slice(idx)}</span>` : '';
+      c = c.replace(/(f?"[^"]*"|f?'[^']*')/g, '<span class="str">$1</span>');
+      c = c.replace(/\b(def|return|import|from|for|in|not|if|else|elif|as|try|except|None|True|False|and|or|lambda)\b/g, '<span class="kw">$1</span>');
+      c = c.replace(/\b(print|len|list|round|read_csv|DataFrame|Series|head|info|describe|mean|max|min|sum|count|idxmax|sort_values|value_counts|dropna|fillna|ffill|isna|duplicated|drop_duplicates|reset_index|to_datetime|groupby|agg|pivot_table|assign|transform|copy|isin|strip|title|upper|lower)\b(?=\()/g, '<span class="fn">$1</span>');
+      c = c.replace(/\b(\d+\.?\d*)\b/g, '<span class="num">$1</span>');
+      return c + cmt;
+    }
+
+    function renderCode(lines, activeLines = [], errLine = -1) {
+      const actSet = new Set(Array.isArray(activeLines) ? activeLines : [activeLines]);
+      return lines.map((l, i) => {
+        const n = i + 1;
+        const cls = n === errLine ? 'code-line err' : (actSet.has(n) ? 'code-line active' : 'code-line');
+        return `<div class="${cls}" data-ln="${n}"><span class="ln">${n}</span><span style="white-space:pre">${hlPy(l)}</span></div>`;
+      }).join('');
+    }
+
+    function markDone(id) {
+      app.done[id] = true;
+      localStorage.setItem('eng10_l14_15_done', JSON.stringify(app.done));
+      renderSidebar();
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const n = Object.keys(app.done).length;
+      document.getElementById('progText').textContent = `${n} / ${MODULES.length} Solved`;
+      document.getElementById('progFill').style.width = `${(n / MODULES.length) * 100}%`;
+    }
+
+    // =========================================================================
+    // 6 MODULE DEFINITIONS
+    // =========================================================================
+    const MODULES = [
+      {
+        id: '14-1', group: 'Lecture 14 · pandas Intro', file: '14-1-pandas-intro.ipynb', short: 'DataFrames & Series',
+        title: 'DataFrames and Series: Building, Loading, and Selecting',
+        idea: 'A pandas DataFrame is a programmable spreadsheet where every row keeps its beam, material, and measurement locked together. Pulling out one column gives a Series.',
+        objectives: ['Build from dict & load with pd.read_csv', '5 inspection habits: shape, columns, head, info, describe', 'Single df["x"] (Series) vs double df[["x"]] (DataFrame)'],
+        check: {
+          title: 'Self-Check: DataFrame & Series Shapes',
+          prompt: 'Suppose <code>df.shape</code> is <code>(40, 5)</code>. What is <code>len(df)</code>, and what is <code>df["temp"].shape</code>?',
+          type: 'inputs',
+          fields: [
+            { id: 'len', label: 'len(df)', placeholder: 'int', expected: 40 },
+            { id: 'sh', label: 'df["temp"].shape', placeholder: '(40,)', expectedAny: ['(40,)', '(40)', '40'] }
+          ],
+          steps: [
+            '<code>len(df)</code> returns the number of rows → <strong>40</strong>.',
+            '<code>df["temp"]</code> is a single-column Series of 40 values, so its shape is <strong>(40,)</strong>.'
+          ]
+        }
+      },
+      {
+        id: '14-2', group: 'Lecture 14 · pandas Intro', file: '14-2-pandas-filtering.ipynb', short: 'Filtering & New Columns',
+        title: 'Filtering Rows, New Columns, and Copies',
+        idea: 'Filtering asks every row a True/False question, then keeps only the True rows. Most pandas methods return a new table — assign it or the change is lost.',
+        objectives: ['Filter with &, |, ~ (with parentheses!) & .isin()', 'Derived columns, .idxmax() + .loc[label, col]', 'Assigning returned tables & .copy()'],
+        check: {
+          title: 'Self-Check: Compound Row Filter',
+          prompt: 'Which expression correctly filters rows where <code>pressure > 4</code> AND <code>pump == "P2"</code>?',
+          type: 'mcq',
+          options: [
+            { id: 'a', text: 'df[df["pressure"] > 4 and df["pump"] == "P2"]' },
+            { id: 'b', text: 'df[df["pressure"] > 4 & df["pump"] == "P2"]' },
+            { id: 'c', text: 'df[(df["pressure"] > 4) & (df["pump"] == "P2")]' },
+            { id: 'd', text: 'df["pressure" > 4, "pump" == "P2"]' }
+          ],
+          correct: 'c',
+          steps: [
+            'In pandas, combine Boolean Series with <code>&amp;</code> (never Python\'s <code>and</code>).',
+            'Because <code>&amp;</code> binds tighter than <code>&gt;</code> and <code>==</code>, wrap each condition in its own parentheses: <code>df[(df["pressure"] &gt; 4) &amp; (df["pump"] == "P2")]</code>.'
+          ]
+        }
+      },
+      {
+        id: '14-3', group: 'Lecture 14 · pandas Intro', file: '14-3-pandas-messy-data.ipynb', short: 'Meet a Messy File',
+        title: 'Meet a Messy File: The Data Doctor (health_check)',
+        idea: 'Real sensor logs arrive with stray spaces, mixed case, custom missing markers (--), sentinel numbers (-999), and duplicates. Inspect before you trust any number.',
+        objectives: ['Diagnose a messy CSV with health_check()', 'Spot object/str numeric columns & stray spaces', 'Identify hidden sentinels and hidden duplicates'],
+        check: {
+          title: 'Self-Check: Diagnosing an object/str Numeric Column',
+          prompt: 'A column of flow rates loads with dtype <code>object</code> (or <code>str</code>). What is the most likely cause and fix?',
+          type: 'mcq',
+          options: [
+            { id: 'a', text: 'The file has too many rows; call df.head() first.' },
+            { id: 'b', text: 'A non-numeric marker like "--" or "ERR" is in the column; pass na_values=["--"] to pd.read_csv().' },
+            { id: 'c', text: 'The column has negative numbers like -999; call df.dropna().' },
+            { id: 'd', text: 'You forgot to call df.reset_index(drop=True).' }
+          ],
+          correct: 'b',
+          steps: [
+            'A single unrecognized text marker (like <code>"--"</code> or <code>"ERR"</code>) forces pandas to store the entire column as text.',
+            'Passing <code>na_values=["--"]</code> to <code>pd.read_csv()</code> turns those markers into <code>NaN</code> so the column loads as <code>float64</code>.'
+          ]
+        }
+      },
+      {
+        id: '15-1', group: 'Lecture 15 · Clean & Group', file: '15-1-pandas-cleaning.ipynb', short: 'Cleaning Data',
+        title: 'Cleaning Data: Missing Values, Sentinels, Text, Duplicates, Dates',
+        idea: 'Clean in the right order: na_values -> tidy text (.str) -> remove sentinels -> drop duplicates -> dropna -> reset_index -> to_datetime -> compute derived columns LAST.',
+        objectives: ['na_values, .isna(), dropna vs fillna vs .ffill()', 'Tidy text with .str.strip().str.title()', 'Why cleaning order matters (hidden duplicates)'],
+        check: {
+          title: 'Self-Check: NaN Behavior in Series',
+          prompt: 'Given <code>s = pd.Series([4.0, np.nan, 8.0])</code>, what are <code>len(s)</code>, <code>s.count()</code>, and <code>s.mean()</code>?',
+          type: 'inputs',
+          fields: [
+            { id: 'l', label: 'len(s)', placeholder: 'int', expected: 3 },
+            { id: 'c', label: 's.count()', placeholder: 'int', expected: 2 },
+            { id: 'm', label: 's.mean()', placeholder: 'float', expected: 6.0 }
+          ],
+          steps: [
+            '<code>len(s)</code> counts all 3 slots → <strong>3</strong>.',
+            '<code>s.count()</code> counts only non-missing values → <strong>2</strong>.',
+            '<code>s.mean()</code> skips <code>NaN</code> and computes <code>(4.0 + 8.0) / 2</code> = <strong>6.0</strong>.'
+          ]
+        }
+      },
+      {
+        id: '15-2', group: 'Lecture 15 · Clean & Group', file: '15-2-pandas-groupby.ipynb', short: 'GroupBy & Pivot Tables',
+        title: 'Grouping, Aggregating, and Pivoting',
+        idea: 'groupby splits rows into pigeonholes, applies a summary (.mean, .agg), and combines the results. pivot_table turns long MultiIndex tables into wide grids where gaps (NaN) cannot hide.',
+        objectives: ['Split-apply-combine & .agg() / .size() vs .count()', 'Long MultiIndex vs Wide pivot_table', 'Count & rank with True/False .sum() and .mean()'],
+        check: {
+          title: 'Self-Check: Counting Exceedances per Group',
+          prompt: 'How do you count, for each <code>sensor</code>, how many <code>reading</code> values are above <code>30</code>?',
+          type: 'mcq',
+          options: [
+            { id: 'a', text: 'df.groupby("sensor")["reading"].max() > 30' },
+            { id: 'b', text: 'df.assign(hot=df["reading"] > 30).groupby("sensor")["hot"].sum()' },
+            { id: 'c', text: 'df.groupby("sensor").size() > 30' },
+            { id: 'd', text: 'df["reading"] > 30' }
+          ],
+          correct: 'b',
+          steps: [
+            'First attach a Boolean column <code>hot = df["reading"] &gt; 30</code> (where <code>True == 1</code>, <code>False == 0</code>).',
+            'Then <code>.groupby("sensor")["hot"].sum()</code> adds up the <code>True</code>s per sensor.'
+          ]
+        }
+      },
+      {
+        id: '15-3', group: 'Lecture 15 · Capstone', file: '15-3-if-time.ipynb', short: 'Machine-Shop Capstone',
+        title: 'Engineering Capstone: Smart Fill & Machine-Shop Power Log',
+        idea: 'Every real engineering data job follows the same 5-stage pipeline: Look -> Clean -> Compute (derived columns LAST) -> Summarise -> Rank & Present.',
+        objectives: ['Group-wise fill with groupby().transform()', '5-stage cleaning & pivot on shop_power.csv', 'Identify M3 overnight power waste (~70 kWh/night)'],
+        check: {
+          title: 'Self-Check: Clean First, Compute Second',
+          prompt: 'In <code>load_clean_power</code>, why is <code>energy_kwh = power_kw * 8</code> computed <strong>LAST</strong>, after removing <code>-1</code>, duplicates, and <code>ERR</code>?',
+          type: 'mcq',
+          options: [
+            { id: 'a', text: 'Because pandas cannot multiply columns before calling reset_index().' },
+            { id: 'b', text: 'So corrupted sentinels (-1 -> -8 kWh), text markers (ERR), and duplicate rows are never carried into derived energy totals.' },
+            { id: 'c', text: 'Because HOURS_PER_SHIFT is only defined at the end of the function.' },
+            { id: 'd', text: 'Order does not matter; computing it first gives the exact same result.' }
+          ],
+          correct: 'b',
+          steps: [
+            'Computing derived columns before cleaning would multiply <code>-1</code> into <code>-8 kWh</code> and keep duplicate energy readings.',
+            'Always follow the golden rule: <strong>Clean first, compute second.</strong>'
+          ]
+        }
+      }
+    ];
+
+    // =========================================================================
+    // NAVIGATION & TOP BAR
+    // =========================================================================
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNav');
+      const groups = [...new Set(MODULES.map(m => m.group))];
+      nav.innerHTML = groups.map(g => {
+        const items = MODULES.filter(m => m.group === g);
+        return `<div class="nav-group">
+          <div class="nav-group-title">${g}</div>
+          ${items.map(m => {
+            const act = m.id === app.currentId;
+            const done = !!app.done[m.id];
+            return `<button class="nav-btn ${act ? 'active' : ''}" onclick="selectMod('${m.id}')">
+              <div><div class="t">${m.id} · ${m.short}</div><div class="f">${m.file}</div></div>
+              ${done ? '<span class="check-badge">✓</span>' : `<span class="dot ${act ? 'active' : ''}"></span>`}
+            </button>`;
+          }).join('')}
+        </div>`;
+      }).join('');
+    }
+
+    function selectMod(id) {
+      clearLoops();
+      app.currentId = id;
+      const idx = MODULES.findIndex(x => x.id === id);
+      const m = MODULES[idx];
+      document.getElementById('topTopicBadge').textContent = `${m.id} · ${m.file.replace(/^\d+-\d+-|\.ipynb$/g, '')}`;
+      document.getElementById('btnPrev').disabled = idx === 0;
+      document.getElementById('btnNext').disabled = idx === MODULES.length - 1;
+      closeDrawer();
+      renderSidebar();
+      renderModule(m);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    const sb = document.getElementById('sidebar');
+    const bd = document.getElementById('backdrop');
+    document.getElementById('menuBtn').onclick = () => {
+      if (window.innerWidth <= 860) {
+        sb.classList.toggle('open');
+        bd.classList.toggle('open');
+      } else {
+        sb.classList.toggle('collapsed');
+      }
+    };
+    function closeDrawer() { sb.classList.remove('open'); bd.classList.remove('open'); }
+    bd.onclick = closeDrawer;
+
+    document.getElementById('btnPrev').onclick = () => {
+      const idx = MODULES.findIndex(x => x.id === app.currentId);
+      if (idx > 0) selectMod(MODULES[idx - 1].id);
+    };
+    document.getElementById('btnNext').onclick = () => {
+      const idx = MODULES.findIndex(x => x.id === app.currentId);
+      if (idx < MODULES.length - 1) selectMod(MODULES[idx + 1].id);
+    };
+
+    // =========================================================================
+    // SELF-CHECK COMPONENT
+    // =========================================================================
+    function buildCheckHTML(m) {
+      const c = m.check;
+      const done = !!app.done[m.id];
+      let body = '';
+      if (c.type === 'inputs') {
+        body = `<div class="grid-${Math.min(c.fields.length, 3)}" style="margin-bottom:14px">
+          ${c.fields.map(f => `
+            <div>
+              <label style="display:block;font-size:11px;font-family:var(--mono);color:var(--muted);margin-bottom:4px">${f.label}</label>
+              <input id="chk_${f.id}" type="text" placeholder="${f.placeholder}" />
+            </div>`).join('')}
+        </div>`;
+      } else {
+        body = `<div class="stack" style="gap:8px;margin-bottom:14px">
+          ${c.options.map(o => `
+            <label class="inner-box flex-row" style="cursor:pointer;padding:10px 12px;font-family:var(--mono);font-size:12px">
+              <input type="radio" name="chk_mcq" value="${o.id}" style="accent-color:var(--cyan)" />
+              <span>${o.text}</span>
+            </label>`).join('')}
+        </div>`;
+      }
+      return `
+        <section class="card self-check" style="${done ? 'border-color:rgba(52,211,153,0.45)' : ''}">
+          <div class="flex-between" style="margin-bottom:8px">
+            <div class="flex-row">
+              <span class="badge badge-amber">Self-Check</span>
+              <h3 style="font-size:15px;font-weight:700;color:#fff">${c.title}</h3>
+            </div>
+            ${done ? '<span class="badge badge-emerald">✓ Completed</span>' : ''}
+          </div>
+          <p style="font-size:13.5px;color:#cbd5e1;margin-bottom:14px">${c.prompt}</p>
+          ${body}
+          <div class="flex-row">
+            <button class="btn btn-primary" onclick="verifyCheck('${m.id}')">Verify Answer</button>
+            <button class="btn" onclick="const s=document.getElementById('chkSteps');s.style.display=s.style.display==='block'?'none':'block'">Show Step-by-Step</button>
+            <span id="chkMsg" style="font-size:13px;font-weight:600"></span>
+          </div>
+          <div id="chkSteps" class="inner-box" style="display:none;margin-top:14px">
+            <div class="sec-label" style="margin-bottom:6px">Step-by-Step Solution</div>
+            <ul style="margin-left:18px;font-size:13px;color:#cbd5e1;display:flex;flex-direction:column;gap:5px">
+              ${c.steps.map(s => `<li>${s}</li>`).join('')}
+            </ul>
+          </div>
+        </section>`;
+    }
+
+    function verifyCheck(id) {
+      const m = MODULES.find(x => x.id === id);
+      const c = m.check;
+      let okAll = true;
+      if (c.type === 'inputs') {
+        c.fields.forEach(f => {
+          const el = document.getElementById('chk_' + f.id);
+          const raw = (el.value || '').trim();
+          let ok = false;
+          if (f.expectedAny) ok = f.expectedAny.some(a => raw.replace(/\s+/g,'').toLowerCase() === a.replace(/\s+/g,'').toLowerCase());
+          else if (f.expectedStr !== undefined) ok = raw.replace(/^['"]|['"]$/g,'').toLowerCase() === f.expectedStr.toLowerCase();
+          else { const num = parseFloat(raw); ok = !isNaN(num) && Math.abs(num - f.expected) <= 0.02; }
+          el.style.borderColor = ok ? 'var(--emerald)' : 'var(--rose)';
+          if (!ok) okAll = false;
+        });
+      } else {
+        const sel = document.querySelector('input[name="chk_mcq"]:checked');
+        okAll = !!(sel && sel.value === c.correct);
+      }
+      const msg = document.getElementById('chkMsg');
+      if (okAll) {
+        msg.style.color = 'var(--emerald)';
+        msg.textContent = '✓ Correct! Module marked complete.';
+        markDone(id);
+      } else {
+        msg.style.color = 'var(--rose)';
+        msg.textContent = '✗ Not quite — try again or click "Show Step-by-Step".';
+      }
+    }
+
+    function renderModule(m) {
+      document.getElementById('stage').innerHTML = `
+        <header class="card">
+          <div class="flex-row">
+            <span class="badge badge-cyan">${m.file}</span>
+            <span class="badge">${m.group}</span>
+          </div>
+          <h2 class="mod-title">${m.title}</h2>
+          <p style="font-size:13.5px;color:var(--muted);margin-bottom:10px"><strong style="color:#fff">The Idea:</strong> ${m.idea}</p>
+          <div class="flex-row">${m.objectives.map(o => `<span class="badge">✦ ${o}</span>`).join('')}</div>
+        </header>
+        <div id="ws"></div>
+        ${buildCheckHTML(m)}
+      `;
+      ({
+        '14-1': mount14_1, '14-2': mount14_2, '14-3': mount14_3,
+        '15-1': mount15_1, '15-2': mount15_2, '15-3': mount15_3
+      })[m.id]();
+    }
+
+    // =========================================================================
+    // 14-1: DATAFRAMES & SERIES (pandas-intro)
+    // =========================================================================
+    function mount14_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'csv';
+      let viewParsed = true;
+      let inspectOp = 'head'; // shape | columns | head | info | describe
+      let brkMode = 'series'; // series | df1 | df2 | trap
+
+      const csvRaw = `test_id,beam,material,load_kn,deflection_mm\n` +
+        BEAM_TESTS.map(r => `${r.test_id},${r.beam},${r.material},${r.load_kn},${r.deflection_mm}`).join('\n');
+
+      const inspectOutputs = {
+        shape: '(8, 5)   # 8 rows, 5 columns',
+        columns: "['test_id', 'beam', 'material', 'load_kn', 'deflection_mm']",
+        head: 'Shows first 3 rows (T01, T02, T03) with index 0, 1, 2',
+        info: `RangeIndex: 8 entries, 0 to 7\n #  Column         Non-Null  Dtype\n 0  test_id        8 non-null str\n 1  beam           8 non-null str\n 2  material       8 non-null str\n 3  load_kn        8 non-null int64\n 4  deflection_mm  8 non-null float64`,
+        describe: `       load_kn  deflection_mm\ncount     8.00           8.00\nmean     15.00           6.18\nstd       5.35           3.95\nmin      10.00           2.10\n50%      15.00           5.15\nmax      20.00          12.40`
+      };
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='csv'?'btn-primary':''}" id="t141c">1. Anatomy &amp; pd.read_csv</button>
+                <button class="btn ${tab==='brk'?'btn-primary':''}" id="t141b">2. Single vs Double Brackets</button>
+              </div>
+              ${tab === 'csv' ? `
+                <div class="flex-between">
+                  <div class="flex-row">
+                    <button class="btn btn-mono ${!viewParsed?'btn-amber':''}" id="bRaw">Raw CSV Text</button>
+                    <button class="btn btn-mono ${viewParsed?'btn-emerald':''}" id="bParsed">Parsed DataFrame</button>
+                  </div>
+                  <span class="badge badge-cyan">8 rows × 5 cols</span>
+                </div>
+                ${!viewParsed ? `
+                  <pre class="inner-box" style="font-family:var(--mono);font-size:12px;color:#fde68a;overflow-x:auto">${csvRaw}</pre>
+                ` : `
+                  <div class="df-wrap">
+                    <table class="df-table">
+                      <thead><tr><th class="idx-col">idx</th><th>test_id <span style="color:var(--dim)">str</span></th><th>beam <span style="color:var(--dim)">str</span></th><th>material <span style="color:var(--dim)">str</span></th><th>load_kn <span style="color:var(--amber)">int64</span></th><th>deflection_mm <span style="color:var(--emerald)">float64</span></th></tr></thead>
+                      <tbody>
+                        ${(inspectOp==='head' ? BEAM_TESTS.slice(0,3) : BEAM_TESTS).map(r => `
+                          <tr><td class="idx-col">${r.idx}</td><td>${r.test_id}</td><td>${r.beam}</td><td>${r.material}</td><td style="color:var(--amber)">${r.load_kn}</td><td style="color:var(--emerald)">${r.deflection_mm.toFixed(1)}</td></tr>
+                        `).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                `}
+                <div class="flex-row">
+                  ${[['shape','df.shape'],['columns','df.columns'],['head','df.head(3)'],['info','df.info()'],['describe','df.describe()']].map(([k,lbl]) =>
+                    `<button class="btn btn-mono ${inspectOp===k?'btn-primary':''}" onclick="set141Ins('${k}')">${lbl}</button>`
+                  ).join('')}
+                </div>
+                <pre class="inner-box" style="font-family:var(--mono);font-size:11.5px;color:var(--emerald);overflow-x:auto">${inspectOutputs[inspectOp]}</pre>
+              ` : `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${brkMode==='series'?'btn-cyan':''}" onclick="set141Brk('series')">df["deflection_mm"]</button>
+                  <button class="btn btn-mono ${brkMode==='df1'?'btn-emerald':''}" onclick="set141Brk('df1')">df[["deflection_mm"]]</button>
+                  <button class="btn btn-mono ${brkMode==='df2'?'btn-violet':''}" onclick="set141Brk('df2')">df[["beam", "deflection_mm"]]</button>
+                  <button class="btn btn-mono ${brkMode==='trap'?'btn-rose':''}" onclick="set141Brk('trap')">Trap: df["beam", "deflection_mm"]</button>
+                </div>
+                <div class="inner-box ${brkMode==='trap'?'shake':''}" style="font-family:var(--mono);font-size:12px;border-color:${brkMode==='trap'?'var(--rose)':'var(--border)'}">
+                  ${brkMode === 'trap' ? `
+                    <div style="color:var(--rose);font-weight:700">KeyError: ('beam', 'deflection_mm')</div>
+                    <div style="color:var(--muted);margin-top:6px">Single brackets with a comma ask for ONE column named the tuple ('beam', 'deflection_mm'). Wrap column names in a list: <code>df[["beam", "deflection_mm"]]</code>!</div>
+                  ` : brkMode === 'series' ? `
+                    <div class="flex-between" style="margin-bottom:8px"><span class="badge badge-cyan">Series</span><span class="badge">shape: (8,)</span></div>
+                    <div>[2.1, 5.8, 2.3, 6.1, 4.3, 11.9, 4.5, 12.4]</div>
+                    <div style="color:var(--emerald);margin-top:8px">.mean() = 6.175 · .max() = 12.4 · .min() = 2.1</div>
+                  ` : brkMode === 'df1' ? `
+                    <div class="flex-between" style="margin-bottom:8px"><span class="badge badge-emerald">DataFrame (1 col)</span><span class="badge">shape: (8, 1)</span></div>
+                    <div style="color:var(--muted)">Inner brackets <code>["deflection_mm"]</code> are a list of 1 column name → stays a 2-D DataFrame!</div>
+                  ` : `
+                    <div class="flex-between" style="margin-bottom:8px"><span class="badge badge-violet">DataFrame (2 cols)</span><span class="badge">shape: (8, 2)</span></div>
+                    <div>Columns: ['beam', 'deflection_mm'] · 8 rows</div>
+                  `}
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='csv' ? [
+                'import pandas as pd',
+                'df = pd.read_csv("beam_tests.csv")',
+                inspectOp==='shape' ? 'print(df.shape)         # (8, 5)' :
+                inspectOp==='columns' ? 'print(list(df.columns))' :
+                inspectOp==='head' ? 'print(df.head(3))' :
+                inspectOp==='info' ? 'df.info()' : 'print(df.describe().round(2))'
+              ] : [
+                'a = df["deflection_mm"]           # Series (8,)',
+                'b = df[["deflection_mm"]]         # DataFrame (8, 1)',
+                'c = df[["beam", "deflection_mm"]] # DataFrame (8, 2)',
+                '# df["beam", "deflection_mm"]     # KeyError!'
+              ], tab==='csv' ? 3 : (brkMode==='series'?1:brkMode==='df1'?2:brkMode==='df2'?3:-1), brkMode==='trap'?4:-1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t141c').onclick = () => { tab = 'csv'; draw(); };
+        document.getElementById('t141b').onclick = () => { tab = 'brk'; draw(); };
+        window.set141Ins = k => { inspectOp = k; viewParsed = true; draw(); };
+        window.set141Brk = m => { brkMode = m; draw(); };
+        const br = document.getElementById('bRaw'), bp = document.getElementById('bParsed');
+        if (br) br.onclick = () => { viewParsed = false; draw(); };
+        if (bp) bp.onclick = () => { viewParsed = true; draw(); };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 14-2: FILTERING, NEW COLUMNS & COPIES (pandas-filtering)
+    // =========================================================================
+    function mount14_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'filter';
+      let fRule = 'steel'; // steel | load20 | defl5 | both | isin
+      let fStep = 2; // 1: mask attached, 2: filtered
+      let trap = ''; // '' | and | parens | case
+      let stickAssigned = false;
+
+      const rules = {
+        steel:  { code: 'df["material"] == "steel"', fn: r => r.material === 'steel' },
+        load20: { code: 'df["load_kn"] == 20', fn: r => r.load_kn === 20 },
+        defl5:  { code: 'df["deflection_mm"] > 5', fn: r => r.deflection_mm > 5 },
+        both:   { code: '(df["material"] == "steel") & (df["load_kn"] == 20)', fn: r => r.material === 'steel' && r.load_kn === 20 },
+        isin:   { code: 'df["beam"].isin(["B1", "B4"])', fn: r => r.beam === 'B1' || r.beam === 'B4' }
+      };
+
+      function draw() {
+        clearLoops();
+        const rule = rules[fRule];
+        const mask = BEAM_TESTS.map(rule.fn);
+        const kept = BEAM_TESTS.filter(rule.fn);
+        const rowsToShow = fStep === 1 ? BEAM_TESTS : kept;
+
+        const stiffs = BEAM_TESTS.map(r => +(r.load_kn / r.deflection_mm).toFixed(3));
+        const maxStiff = Math.max(...stiffs);
+        const idxMax = stiffs.indexOf(maxStiff);
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='filter'?'btn-primary':''}" id="t142f">1. 2-Step Row Filter Animator</button>
+                <button class="btn ${tab==='deriv'?'btn-primary':''}" id="t142d">2. Derived Column, idxmax() &amp; Copies</button>
+              </div>
+              ${tab === 'filter' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${fRule==='steel'?'btn-primary':''}" onclick="set142R('steel')">material=="steel"</button>
+                  <button class="btn btn-mono ${fRule==='load20'?'btn-primary':''}" onclick="set142R('load20')">load_kn==20</button>
+                  <button class="btn btn-mono ${fRule==='defl5'?'btn-primary':''}" onclick="set142R('defl5')">deflection&gt;5</button>
+                  <button class="btn btn-mono ${fRule==='both'?'btn-primary':''}" onclick="set142R('both')">steel &amp; 20kN</button>
+                  <button class="btn btn-mono ${fRule==='isin'?'btn-primary':''}" onclick="set142R('isin')">isin(["B1","B4"])</button>
+                </div>
+                <div class="flex-between">
+                  <div class="flex-row">
+                    <button class="btn ${fStep===1?'btn-amber':''}" onclick="set142S(1)">Step 1: Attach Mask</button>
+                    <button class="btn ${fStep===2?'btn-emerald':''}" onclick="set142S(2)">Step 2: Keep True Rows</button>
+                  </div>
+                  <span class="badge badge-emerald">mask.sum() = ${kept.length} of 8</span>
+                </div>
+                <div class="df-wrap">
+                  <table class="df-table">
+                    <thead><tr><th class="idx-col">idx</th><th>test_id</th><th>beam</th><th>material</th><th>load_kn</th><th>deflection_mm</th>${fStep===1?'<th style="color:var(--amber)">mask</th>':''}</tr></thead>
+                    <tbody>
+                      ${rowsToShow.map(r => {
+                        const ok = rule.fn(r);
+                        return `<tr class="${fStep===1 ? (ok ? 'row-ok' : 'row-dim') : 'row-hi'}">
+                          <td class="idx-col">${r.idx}</td><td>${r.test_id}</td><td>${r.beam}</td><td>${r.material}</td><td>${r.load_kn}</td><td>${r.deflection_mm.toFixed(1)}</td>
+                          ${fStep===1 ? `<td style="color:${ok?'var(--emerald)':'var(--rose)'};font-weight:700">${ok?'True':'False'}</td>` : ''}
+                        </tr>`;
+                      }).join('')}
+                    </tbody>
+                  </table>
+                </div>
+                <div class="flex-row">
+                  <button class="btn btn-rose btn-mono" onclick="set142Trap('and')">Trap: and</button>
+                  <button class="btn btn-rose btn-mono" onclick="set142Trap('parens')">Trap: No ( )</button>
+                  <button class="btn btn-amber btn-mono" onclick="set142Trap('case')">Trap: "Steel"</button>
+                </div>
+                ${trap ? `<div class="inner-box shake" style="border-color:var(--rose);font-family:var(--mono);font-size:12px;color:var(--rose)">
+                  ${trap==='and' ? 'ValueError: The truth value of a Series is ambiguous! Use &amp; instead of and.' :
+                    trap==='parens' ? 'TypeError: unsupported operand type(s) for &: "str" and "int"! Wrap each condition in ( ).' :
+                    '(df["material"] == "Steel").sum() → 0 rows! Text matching is case-sensitive.'}
+                </div>` : ''}
+              ` : `
+                <div class="df-wrap">
+                  <table class="df-table">
+                    <thead><tr><th class="idx-col">idx</th><th>test_id</th><th>beam</th><th>load_kn</th><th>deflection_mm</th><th style="color:var(--emerald)">stiffness_kn_mm</th></tr></thead>
+                    <tbody>
+                      ${BEAM_TESTS.slice(0, 5).map((r, i) => `
+                        <tr class="${i===idxMax?'row-ok':''}">
+                          <td class="idx-col">${r.idx}</td><td>${r.test_id}</td><td>${r.beam}</td><td>${r.load_kn}</td><td>${r.deflection_mm.toFixed(1)}</td>
+                          <td style="color:var(--emerald);font-weight:700">${stiffs[i].toFixed(3)} ${i===idxMax?'★ idxmax=0':''}</td>
+                        </tr>`).join('')}
+                    </tbody>
+                  </table>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;color:var(--cyan)">
+                  .max() = <strong>${maxStiff}</strong> · .idxmax() = <strong>${idxMax}</strong> → df.loc[${idxMax}, "beam"] = <strong>"B1"</strong>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-between" style="margin-bottom:8px">
+                    <span style="color:var(--amber);font-weight:700">"Why Didn't It Stick?" (Copies vs Changes)</span>
+                    <button class="btn ${stickAssigned?'btn-emerald':'btn-rose'}" id="bStick">${stickAssigned ? 'demo = demo.dropna() ✓' : 'demo.dropna() [Lost!]'}</button>
+                  </div>
+                  <div style="color:${stickAssigned?'var(--emerald)':'var(--rose)'}">
+                    demo has [3.0, NaN, 5.0] → len(demo) is now <strong>${stickAssigned ? '2 (change stuck!)' : '3 (returned table was thrown away!)'}</strong>
+                  </div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='filter' ? [
+                `mask = ${rule.code}`,
+                'print("matches:", mask.sum())',
+                'kept = df[mask]   # preserves original index!',
+                '# Use .copy() if modifying kept afterward'
+              ] : [
+                'df["stiffness_kn_mm"] = df["load_kn"] / df["deflection_mm"]',
+                'where = df["stiffness_kn_mm"].idxmax()   # 0',
+                'print(df.loc[where, "beam"])             # "B1"',
+                stickAssigned ? 'demo = demo.dropna()   # assigned -> 2 rows' : 'demo.dropna()          # not assigned -> still 3 rows!'
+              ], tab==='filter' ? (fStep===1?1:3) : 4, (!stickAssigned && tab==='deriv') ? 4 : -1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t142f').onclick = () => { tab = 'filter'; draw(); };
+        document.getElementById('t142d').onclick = () => { tab = 'deriv'; draw(); };
+        window.set142R = r => { fRule = r; trap = ''; draw(); };
+        window.set142S = s => { fStep = s; draw(); };
+        window.set142Trap = t => { trap = t; draw(); };
+        const bs = document.getElementById('bStick');
+        if (bs) bs.onclick = () => { stickAssigned = !stickAssigned; draw(); };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 14-3: MEET A MESSY FILE (DATA DOCTOR SCANNER)
+    // =========================================================================
+    function mount14_3() {
+      const ws = document.getElementById('ws');
+      let scanRow = -1;
+      let scanned = false;
+      let xray = false;
+
+      function rowIssue(r) {
+        if (r.do_mg_l === '--') return { tag: 'BAD TEXT (--)', cls: 'badge-rose' };
+        if (r.do_mg_l === 'n/a' || r.do_mg_l === '') return { tag: 'MISSING', cls: 'badge-amber' };
+        if (r.idx === 12) return { tag: 'EXACT DUP', cls: 'badge-violet' };
+        if (xray && r.do_mg_l === '-999') return { tag: 'HIDDEN SENTINEL (-999)', cls: 'badge-rose' };
+        if (xray && r.idx === 15) return { tag: 'HIDDEN DUP ("Upper ")', cls: 'badge-violet' };
+        if (r.station !== r.station.trim() || r.station !== r.station.trim()[0].toUpperCase() + r.station.trim().slice(1).toLowerCase()) {
+          return { tag: `MESSY "${r.station}"`, cls: 'badge-cyan' };
+        }
+        return null;
+      }
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-between">
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="bScan">▶ Run health_check(raw)</button>
+                  <button class="btn ${xray?'btn-rose':''}" id="bXray">${xray ? '✓ X-Ray Hidden Problems ON' : 'X-Ray Hidden Problems'}</button>
+                </div>
+                <span class="badge">river_do.csv · 20 rows</span>
+              </div>
+              <div class="df-wrap" style="max-height:360px;overflow-y:auto">
+                <table class="df-table">
+                  <thead><tr><th class="idx-col">idx</th><th>date</th><th>station</th><th>rd</th><th>do_mg_l</th><th>offset</th><th>diagnosis</th></tr></thead>
+                  <tbody>
+                    ${RIVER_RAW.map(r => {
+                      const iss = (scanned || scanRow >= r.idx) ? rowIssue(r) : null;
+                      const isScan = scanRow === r.idx;
+                      return `<tr class="${isScan ? 'row-scan' : (iss ? 'row-err' : '')}">
+                        <td class="idx-col">${r.idx}</td><td>${r.date}</td>
+                        <td>'${r.station.replace(/ /g, '·')}'</td><td>${r.reading_num}</td>
+                        <td style="color:${r.do_mg_l==='--'||r.do_mg_l==='-999'?'var(--rose)':'inherit'}">${r.do_mg_l === '' ? '(empty)' : r.do_mg_l}</td>
+                        <td>${r.probe_offset.toFixed(2)}</td>
+                        <td>${iss ? `<span class="badge ${iss.cls}" style="font-size:10px;padding:1px 6px">${iss.tag}</span>` : ''}</td>
+                      </tr>`;
+                    }).join('')}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+            <div class="card stack" style="gap:12px">
+              <div class="sec-label">Data Doctor Report — health_check(raw)</div>
+              <pre class="inner-box" style="font-family:var(--mono);font-size:11.5px;color:#cbd5e1;overflow-x:auto;line-height:1.6">${scanned ?
+`20 rows x 5 columns
+  date           str       missing=0   3 distinct values
+  station        str       missing=0   values=[' Mill', 'LOWER ', 'Lower', 'Mill', 'Upper', 'Upper ', 'mill', 'upper']
+  reading_num    int64     missing=0   min=1  max=2
+  do_mg_l        str(!)    missing=2   16 distinct values
+  probe_offset   float64   missing=0   min=-0.05  max=0.1
+  duplicate rows: 1` : 'Click "Run health_check(raw)" to scan river_do.csv...'}</pre>
+              ${scanned ? `<div class="inner-box" style="font-family:var(--mono);font-size:12px;color:var(--amber)">
+                1. <strong>do_mg_l is text!</strong> Culprit: <code>--</code> (<code>n/a</code> was auto-caught).<br>
+                2. <strong>8 station spellings</strong> for 3 stations (spaces &amp; case).<br>
+                3. <strong>1 visible duplicate</strong> (idx 12). Toggle <strong>X-Ray</strong> to see <code>-999</code> and hidden dup <code>'Upper '</code>!
+              </div>` : ''}
+            </div>
+          </div>`;
+
+        document.getElementById('bXray').onclick = () => { xray = !xray; scanned = true; draw(); };
+        document.getElementById('bScan').onclick = () => {
+          scanned = false; scanRow = 0; draw();
+          const id = setInterval(() => {
+            scanRow++;
+            if (scanRow >= RIVER_RAW.length) {
+              clearInterval(id);
+              scanRow = -1;
+              scanned = true;
+            }
+            draw();
+          }, 70);
+          app.timers.push(id);
+        };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 15-1: CLEANING DATA (pandas-cleaning)
+    // =========================================================================
+    function mount15_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'pipe';
+      let stage = 0; // 0..5
+      let swapTrap = false;
+      let strTrap = false;
+
+      const stageInfo = [
+        { label: '0. Raw Load (na_values)', rows: 20, desc: 'pd.read_csv(..., na_values=["n/a", "--", ""]) → do_mg_l is float64 with 3 NaNs.' },
+        { label: '1. Tidy Text (.str)', rows: 20, desc: 'df["station"] = df["station"].str.strip().str.title() → 8 spellings collapse to 3!' },
+        { label: '2. Remove Sentinel (-999)', rows: 19, desc: 'df = df[df["do_mg_l"] != -999] → removes 1 offline probe row (keeps NaNs).' },
+        { label: '3. Drop Duplicates', rows: swapTrap ? 18 : 17, desc: swapTrap ? 'SWAP TRAP! Dropped duplicates BEFORE tidying text → hidden "Upper " duplicate slipped through (18 rows instead of 17)!' : 'df = df.drop_duplicates() → removes BOTH duplicates (19 -> 17 rows).' },
+        { label: '4. Drop NaN (subset)', rows: swapTrap ? 15 : 14, desc: 'df = df.dropna(subset=["do_mg_l"]) → removes 3 missing DO rows.' },
+        { label: '5. Reset Index, Dates & Derived', rows: swapTrap ? 15 : 14, desc: 'reset_index(drop=True), pd.to_datetime(date), and do_corrected = do_mg_l + probe_offset LAST!' }
+      ];
+
+      function draw() {
+        clearLoops();
+        const cur = stageInfo[stage];
+        const counts = swapTrap ? [20, 20, 19, 18, 15, 15] : [20, 20, 19, 17, 14, 14];
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='pipe'?'btn-primary':''}" id="t151p">1. Cleaning Recipe Card</button>
+                <button class="btn ${tab==='nan'?'btn-primary':''}" id="t151n">2. NaN Manners &amp; Sentinel Disaster</button>
+              </div>
+              ${tab === 'pipe' ? `
+                <div class="flex-between">
+                  <div class="flex-row">
+                    <button class="btn btn-primary" id="b151Next">Next Step (${stage}/5) →</button>
+                    <button class="btn" id="b151Rst">Reset</button>
+                  </div>
+                  <label class="badge ${swapTrap?'badge-rose':''}" style="cursor:pointer">
+                    <input type="checkbox" id="chkSwap" ${swapTrap?'checked':''}/> Swap Order Trap (dup before .str)
+                  </label>
+                </div>
+                <!-- Live Row Counter Bar -->
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--muted);margin-bottom:8px">Live Row Counter:</div>
+                  <div class="flex-row">
+                    ${stageInfo.map((s, i) => `
+                      <button onclick="set151St(${i})" class="badge ${i===stage ? (swapTrap && i>=3 ? 'badge-rose' : 'badge-emerald') : (i<stage ? 'badge-cyan' : '')}" style="cursor:pointer;padding:5px 10px">
+                        S${i}: ${counts[i]} rows
+                      </button>
+                    `).join('<span style="color:var(--dim)">→</span>')}
+                  </div>
+                  <div style="margin-top:10px;color:${swapTrap && stage>=3 ? 'var(--rose)' : 'var(--emerald)'}">${cur.desc}</div>
+                </div>
+                <div class="flex-row">
+                  <button class="btn btn-rose btn-mono" id="bStrTrap">Trap: df["station"].upper()</button>
+                </div>
+                ${strTrap ? `<div class="inner-box shake" style="border-color:var(--rose);font-family:var(--mono);font-size:12px;color:var(--rose)">
+                  AttributeError: 'Series' object has no attribute 'upper' — use the <strong>.str</strong> accessor: <code>df["station"].str.upper()</code>!
+                </div>` : ''}
+              ` : `
+                <div class="grid-2" style="font-family:var(--mono);font-size:12px">
+                  <div class="inner-box" style="border-color:var(--rose)">
+                    <div style="color:var(--rose);font-weight:700;margin-bottom:6px">Sentinel -999 Left In</div>
+                    <div>[6.31, 6.28, -999.0, 6.12].mean()</div>
+                    <div style="font-size:18px;font-weight:800;color:var(--rose);margin-top:6px">-245.07 mg/L ✗</div>
+                  </div>
+                  <div class="inner-box" style="border-color:var(--emerald)">
+                    <div style="color:var(--emerald);font-weight:700;margin-bottom:6px">Converted to NaN</div>
+                    <div>[6.31, 6.28, NaN, 6.12].mean()</div>
+                    <div style="font-size:18px;font-weight:800;color:var(--emerald);margin-top:6px">6.24 mg/L ✓</div>
+                  </div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;display:flex;flex-direction:column;gap:6px">
+                  <div><code>np.nan == np.nan</code> → <strong style="color:var(--rose)">False</strong> (always use <code>pd.isna(x)</code>!)</div>
+                  <div><code>pd.Series([7.1, NaN, NaN, 6.9]).ffill()</code> → <strong style="color:var(--cyan)">[7.1, 7.1, 7.1, 6.9]</strong></div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code — load_clean_river()</div>
+              <div class="code-box">${renderCode([
+                'df = pd.read_csv(path, na_values=["n/a", "--", ""])',
+                'df["station"] = df["station"].str.strip().str.title()',
+                'df = df[df["do_mg_l"] != -999]',
+                'df = df.drop_duplicates()',
+                'df = df.dropna(subset=["do_mg_l"])',
+                'df = df.reset_index(drop=True)',
+                'df["date"] = pd.to_datetime(df["date"])',
+                'df["do_corrected"] = df["do_mg_l"] + df["probe_offset"]'
+              ], stage === 5 ? [6, 7, 8] : [stage + 1])}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t151p').onclick = () => { tab = 'pipe'; draw(); };
+        document.getElementById('t151n').onclick = () => { tab = 'nan'; draw(); };
+        if (tab === 'pipe') {
+          window.set151St = i => { stage = i; strTrap = false; draw(); };
+          document.getElementById('b151Next').onclick = () => { stage = (stage + 1) % 6; strTrap = false; draw(); };
+          document.getElementById('b151Rst').onclick = () => { stage = 0; strTrap = false; draw(); };
+          document.getElementById('chkSwap').onchange = e => { swapTrap = e.target.checked; draw(); };
+          document.getElementById('bStrTrap').onclick = () => { strTrap = true; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 15-2: GROUPING, AGGREGATING & PIVOTING (pandas-groupby)
+    // =========================================================================
+    function mount15_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'sac';
+      let aggOp = 'mean'; // mean | min | count | multi
+      let sacStep = 2; // 0: raw, 1: split, 2: apply+combine
+      let sizeToggle = false;
+      let wideMode = true;
+      let pivAgg = 'mean';
+      let selCell = ['2026-09-03', 'Lower'];
+      let alertVal = 6.2;
+
+      const stations = ['Lower', 'Mill', 'Upper'];
+      const dates = ['2026-09-01', '2026-09-02', '2026-09-03'];
+
+      function calcAgg(vals, fn) {
+        if (!vals.length) return null;
+        if (fn === 'count') return vals.length;
+        if (fn === 'min') return Math.min(...vals);
+        if (fn === 'max') return Math.max(...vals);
+        return vals.reduce((a, b) => a + b, 0) / vals.length;
+      }
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='sac'?'btn-primary':''}" id="t152s">1. Mailroom Pigeonholes</button>
+                <button class="btn ${tab==='piv'?'btn-primary':''}" id="t152p">2. Long vs Wide pivot_table</button>
+                <button class="btn ${tab==='cnt'?'btn-primary':''}" id="t152c">3. Count &amp; Rank (True/False)</button>
+              </div>
+              ${tab === 'sac' ? `
+                <div class="flex-between">
+                  <div class="flex-row">
+                    ${[['mean','.mean()'],['min','.min()'],['count','.count()'],['multi','.agg([...])']].map(([k,lbl]) =>
+                      `<button class="btn btn-mono ${aggOp===k?'btn-primary':''}" onclick="set152Agg('${k}')">${lbl}</button>`
+                    ).join('')}
+                  </div>
+                  <button class="btn btn-amber" id="bSacStep">Stage: ${['1. Split','2. Apply','3. Combine'][sacStep]} →</button>
+                </div>
+                <div class="grid-3">
+                  ${stations.map(st => {
+                    const rows = RIVER_CLEAN.filter(r => r.station === st);
+                    const vals = rows.map(r => r.do_corrected);
+                    return `<div class="inner-box" style="font-family:var(--mono);font-size:11.5px;border-color:var(--cyan)">
+                      <div style="color:var(--cyan);font-weight:700;margin-bottom:6px">📥 ${st} (${rows.length} rows)</div>
+                      <div style="color:var(--muted);margin-bottom:8px">[${vals.map(v=>v.toFixed(2)).join(', ')}]</div>
+                      ${sacStep >= 1 ? `<div style="padding:6px;border-radius:6px;background:rgba(52,211,153,0.14);color:var(--emerald);font-weight:700">
+                        ${aggOp==='multi'
+                          ? `n=${vals.length} · mean=${calcAgg(vals,'mean').toFixed(2)}<br>min=${calcAgg(vals,'min').toFixed(2)} · max=${calcAgg(vals,'max').toFixed(2)}`
+                          : `${aggOp} = ${calcAgg(vals, aggOp).toFixed(aggOp==='count'?0:2)}`}
+                      </div>` : ''}
+                    </div>`;
+                  }).join('')}
+                </div>
+                <div class="inner-box flex-between" style="font-family:var(--mono);font-size:11.5px">
+                  <span>.size() vs .count() on <code>{"g":["a","a","b","b"],"x":[1,None,3,4]}</code>:</span>
+                  <button class="btn btn-mono btn-violet" id="bSizeTog">${sizeToggle ? '.count() -> [1, 2] (non-NaN)' : '.size() -> [2, 2] (all rows)'}</button>
+                </div>
+              ` : tab === 'piv' ? `
+                <div class="flex-between">
+                  <div class="flex-row">
+                    <button class="btn ${!wideMode?'btn-amber':''}" id="bLong">Long MultiIndex (8 rows)</button>
+                    <button class="btn ${wideMode?'btn-emerald':''}" id="bWide">Wide pivot_table (3×3)</button>
+                  </div>
+                  <select id="selPivAgg" style="width:110px">${['mean','min','max','count'].map(f=>`<option value="${f}" ${pivAgg===f?'selected':''}>${f}</option>`).join('')}</select>
+                </div>
+                ${!wideMode ? `
+                  <div class="df-wrap">
+                    <table class="df-table">
+                      <thead><tr><th>date</th><th>station</th><th>do_corrected (${pivAgg})</th></tr></thead>
+                      <tbody>
+                        ${dates.flatMap(d => stations.map(s => {
+                          const vals = RIVER_CLEAN.filter(r => r.date===d && r.station===s).map(r => r.do_corrected);
+                          if (!vals.length) return '';
+                          return `<tr><td>${d}</td><td>${s}</td><td style="color:var(--emerald)">${calcAgg(vals, pivAgg).toFixed(pivAgg==='count'?0:2)}</td></tr>`;
+                        })).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div style="font-family:var(--mono);font-size:11.5px;color:var(--amber)">Notice: Only 8 rows! 2026-09-03 / Mill is silently absent.</div>
+                ` : `
+                  <div class="df-wrap">
+                    <table class="df-table">
+                      <thead><tr><th>date \\ station</th>${stations.map(s=>`<th>${s}</th>`).join('')}</tr></thead>
+                      <tbody>
+                        ${dates.map(d => `<tr><td class="idx-col">${d}</td>${stations.map(s => {
+                          const vals = RIVER_CLEAN.filter(r => r.date===d && r.station===s).map(r => r.do_corrected);
+                          const v = calcAgg(vals, pivAgg);
+                          const isSel = selCell[0]===d && selCell[1]===s;
+                          return `<td onclick="pickPiv('${d}','${s}')" style="cursor:pointer;background:${isSel?'rgba(56,189,248,0.25)':(v===null?'rgba(251,113,133,0.16)':'')};color:${v===null?'var(--rose)':'var(--emerald)'};font-weight:700">${v===null?'NaN':v.toFixed(pivAgg==='count'?0:2)}</td>`;
+                        }).join('')}</tr>`).join('')}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div class="inner-box" style="font-family:var(--mono);font-size:12px;color:var(--cyan)">
+                    wide.loc["${selCell[0]}", "${selCell[1]}"] → <strong>${(() => {
+                      const vals = RIVER_CLEAN.filter(r => r.date===selCell[0] && r.station===selCell[1]).map(r => r.do_corrected);
+                      const v = calcAgg(vals, pivAgg);
+                      return v === null ? 'NaN (gap clearly visible!)' : v.toFixed(2) + ' mg/L';
+                    })()}</strong>
+                  </div>
+                `}
+              ` : `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-between" style="margin-bottom:6px"><span>Alert Threshold (do_corrected &lt; alert)</span><strong style="color:var(--amber)">${alertVal.toFixed(1)} mg/L</strong></div>
+                  <input id="slAlert" type="range" min="5.8" max="8.6" step="0.1" value="${alertVal}" />
+                </div>
+                <div class="df-wrap">
+                  <table class="df-table">
+                    <thead><tr><th>station (ranked)</th><th>low_count (.sum())</th><th>pct_low (.mean()*100)</th></tr></thead>
+                    <tbody>
+                      ${stations.map(st => {
+                        const rows = RIVER_CLEAN.filter(r => r.station===st);
+                        const cnt = rows.filter(r => r.do_corrected < alertVal).length;
+                        return { st, cnt, pct: (cnt / rows.length) * 100 };
+                      }).sort((a,b) => b.cnt - a.cnt).map(x => `
+                        <tr class="${x.cnt>0?'row-err':''}"><td>${x.st}</td><td style="font-weight:700">${x.cnt}</td><td>${x.pct.toFixed(1)}%</td></tr>
+                      `).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='sac' ? [
+                aggOp==='multi' ? 'river.groupby("station")["do_corrected"].agg(["count","mean","min","max"])' : `river.groupby("station")["do_corrected"].${aggOp}()`,
+                '# Always pick the column you mean!'
+              ] : tab==='piv' ? (wideMode ? [
+                'wide = river.pivot_table(index="date", columns="station",',
+                `                         values="do_corrected", aggfunc="${pivAgg}")`,
+                `wide.loc["${selCell[0]}", "${selCell[1]}"]`
+              ] : [
+                `long = river.groupby(["date", "station"])["do_corrected"].${pivAgg}()`,
+                '# 8 rows — missing (2026-09-03, Mill) is omitted!'
+              ]) : [
+                `flagged = river.assign(low=river["do_corrected"] < ${alertVal.toFixed(1)})`,
+                'low_count = flagged.groupby("station")["low"].sum()',
+                'pct_low   = flagged.groupby("station")["low"].mean() * 100',
+                'low_count.sort_values(ascending=False)'
+              ], 1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t152s').onclick = () => { tab = 'sac'; draw(); };
+        document.getElementById('t152p').onclick = () => { tab = 'piv'; draw(); };
+        document.getElementById('t152c').onclick = () => { tab = 'cnt'; draw(); };
+        window.set152Agg = k => { aggOp = k; sacStep = 2; draw(); };
+        window.pickPiv = (d, s) => { selCell = [d, s]; draw(); };
+        const bs = document.getElementById('bSacStep');
+        if (bs) bs.onclick = () => { sacStep = (sacStep + 1) % 3; draw(); };
+        const bt = document.getElementById('bSizeTog');
+        if (bt) bt.onclick = () => { sizeToggle = !sizeToggle; draw(); };
+        const bl = document.getElementById('bLong'), bw = document.getElementById('bWide');
+        if (bl) bl.onclick = () => { wideMode = false; draw(); };
+        if (bw) bw.onclick = () => { wideMode = true; draw(); };
+        const sp = document.getElementById('selPivAgg');
+        if (sp) sp.onchange = e => { pivAgg = e.target.value; draw(); };
+        const sa = document.getElementById('slAlert');
+        if (sa) sa.oninput = e => { alertVal = +e.target.value; draw(); };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 15-3: ENGINEERING CAPSTONE — SMART FILL & MACHINE-SHOP POWER LOG
+    // =========================================================================
+    function mount15_3() {
+      const ws = document.getElementById('ws');
+      let tab = 'shop'; // fill | shop
+      let dirtyNames = false;
+      let shopStage = 4; // 0: Look, 1: Clean, 2: Energy, 3: Pivot, 4: Chart
+      let hoverM = 2; // M3 index
+
+      const machines = ['M1', 'M2', 'M3', 'M4'];
+      const dayKW   = [12.65, 18.85, 10.05, 14.40];
+      const swingKW = [11.95, 18.15,  9.70, 13.80];
+      const nightKW = [ 1.15,  1.40,  8.80,  2.00];
+      const pctDay  = [ 9, 7, 88, 14 ];
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="card stack" style="gap:16px">
+            <div class="flex-row">
+              <button class="btn ${tab==='fill'?'btn-primary':''}" id="t153f">Tab 1: Group-Wise Smart Fill (transform)</button>
+              <button class="btn ${tab==='shop'?'btn-primary':''}" id="t153s">Tab 2: Machine-Shop Power Log Investigation</button>
+            </div>
+            ${tab === 'fill' ? `
+              <div class="flex-between">
+                <span style="font-size:13px;color:var(--muted)">Filling Upper's missing DO reading (normally &gt; 8.3 mg/L):</span>
+                <label class="badge ${dirtyNames?'badge-rose':''}" style="cursor:pointer"><input type="checkbox" id="chkDirty" ${dirtyNames?'checked':''}/> Uncleaned station names ("mill")</label>
+              </div>
+              <div class="grid-2" style="font-family:var(--mono);font-size:12px">
+                <div class="inner-box" style="border-color:var(--amber)">
+                  <div style="color:var(--amber);font-weight:700;margin-bottom:6px">Overall Mean: fillna(df["do_mg_l"].mean())</div>
+                  <div>Upper gap filled with: <strong style="color:var(--rose)">7.21 mg/L</strong> (too low — mixes all 3 stations!)</div>
+                </div>
+                <div class="inner-box" style="border-color:var(--emerald)">
+                  <div style="color:var(--emerald);font-weight:700;margin-bottom:6px">Station Mean: groupby("station").transform(...)</div>
+                  <div>Upper gap filled with: <strong style="color:var(--emerald)">8.38 mg/L</strong> (realistic!)</div>
+                  ${dirtyNames ? '<div style="color:var(--rose);margin-top:6px">⚠ "mill" (lowercase) has NO real readings → stays NaN! Clean text first!</div>' : ''}
+                </div>
+              </div>
+            ` : `
+              <div class="flex-row">
+                ${['1. Look','2. Clean (25→22)','3. Energy','4. Shift Pivot','5. Day vs Night Chart'].map((lbl, i) =>
+                  `<button class="btn ${shopStage===i?'btn-primary':''}" onclick="setShopSt(${i})">${lbl}</button>`
+                ).join('')}
+              </div>
+              ${shopStage === 0 ? `
+                <pre class="inner-box" style="font-family:var(--mono);font-size:12px;color:#fde68a">health_check(raw shop_power.csv):
+  25 rows x 4 columns
+  machine   str   5 spellings ('M1','M2','M3','M4','m2')
+  shift     str   6 spellings ('Day',' Night','day','night','night ','swing')
+  power_kw  str(!) culprit: 'ERR' (plus hidden sentinel -1)
+  duplicate rows: 1</pre>
+              ` : shopStage === 1 ? `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-row" style="margin-bottom:8px">
+                    <span class="badge">Loaded: 25</span>→<span class="badge badge-cyan">Tidy .str: 25</span>→<span class="badge badge-amber">Remove -1: 24</span>→<span class="badge badge-violet">Drop Dups: 23</span>→<span class="badge badge-emerald">Drop ERR: 22 rows ✓</span>
+                  </div>
+                  <div style="color:var(--emerald)">Then compute <code>energy_kwh = power_kw * 8</code> LAST!</div>
+                </div>
+              ` : shopStage === 2 ? `
+                <div class="df-wrap">
+                  <table class="df-table">
+                    <thead><tr><th>machine</th><th>shifts (count)</th><th>total_kwh (sum)</th><th>note</th></tr></thead>
+                    <tbody>
+                      <tr><td>M2</td><td>5</td><td style="color:var(--cyan)">603.2 kWh</td><td style="color:var(--muted)">Biggest machine (1 shift removed)</td></tr>
+                      <tr><td>M4</td><td>5</td><td>372.8 kWh</td><td style="color:var(--muted)">1 shift removed (ERR)</td></tr>
+                      <tr class="row-hi"><td>M3</td><td>6</td><td style="color:var(--amber);font-weight:700">456.8 kWh</td><td style="color:var(--amber)">Check shift breakdown!</td></tr>
+                      <tr><td>M1</td><td>6</td><td>412.0 kWh</td><td style="color:var(--muted)">Normal</td></tr>
+                    </tbody>
+                  </table>
+                </div>
+              ` : shopStage === 3 ? `
+                <div class="df-wrap">
+                  <table class="df-table">
+                    <thead><tr><th>machine</th><th>day (kW)</th><th>swing (kW)</th><th>night (kW)</th><th style="color:var(--rose)">night_pct_of_day</th></tr></thead>
+                    <tbody>
+                      ${machines.map((m, i) => `
+                        <tr class="${i===2?'row-err':''}">
+                          <td style="font-weight:700">${m}</td><td>${dayKW[i].toFixed(1)}</td><td>${swingKW[i].toFixed(1)}</td>
+                          <td style="color:${i===2?'var(--rose)':'inherit'};font-weight:700">${nightKW[i].toFixed(1)}</td>
+                          <td style="color:${i===2?'var(--rose)':'var(--emerald)'};font-weight:700">${pctDay[i]}% ${i===2?'⚠ SUSPECT (~70 kWh/night!)':''}</td>
+                        </tr>`).join('')}
+                    </tbody>
+                  </table>
+                </div>
+              ` : `
+                <div class="inner-box"><canvas id="c153"></canvas></div>
+                <div class="inner-box flex-between" style="font-family:var(--mono);font-size:12px">
+                  <span>Inspecting <strong>${machines[hoverM]}</strong>: Day = <strong style="color:var(--cyan)">${dayKW[hoverM].toFixed(1)} kW</strong> · Night = <strong style="color:${hoverM===2?'var(--rose)':'var(--amber)'}">${nightKW[hoverM].toFixed(1)} kW (${pctDay[hoverM]}% of day)</strong></span>
+                  <span class="badge badge-rose">Suspect: M3 (~70 kWh/night wasted!)</span>
+                </div>
+              `}
+            `}
+          </div>`;
+
+        document.getElementById('t153f').onclick = () => { tab = 'fill'; draw(); };
+        document.getElementById('t153s').onclick = () => { tab = 'shop'; draw(); };
+        const cd = document.getElementById('chkDirty');
+        if (cd) cd.onchange = e => { dirtyNames = e.target.checked; draw(); };
+        window.setShopSt = i => { shopStage = i; draw(); };
+
+        if (tab === 'shop' && shopStage === 4) {
+          const canvas = document.getElementById('c153');
+          canvas.onmousemove = e => {
+            const rect = canvas.getBoundingClientRect();
+            const relX = e.clientX - rect.left;
+            const idx = Math.floor(((relX - 40) / (rect.width - 60)) * 4);
+            if (idx >= 0 && idx < 4 && idx !== hoverM) { hoverM = idx; draw(); }
+          };
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 235);
+            ctx.clearRect(0, 0, w, h);
+            const padL = 44, padR = 20, padT = 28, padB = 32;
+            const pw = w - padL - padR, ph = h - padT - padB;
+            const toY = v => padT + ph - (v / 22) * ph;
+
+            // Gridlines
+            ctx.strokeStyle = '#1e2d4a'; ctx.lineWidth = 1;
+            [0, 5, 10, 15, 20].forEach(v => {
+              const y = toY(v);
+              ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+              ctx.fillStyle = '#64748b'; ctx.font = '10px monospace'; ctx.textAlign = 'right';
+              ctx.fillText(v + ' kW', padL - 6, y + 3);
+            });
+
+            const grpW = pw / 4;
+            const bw = Math.min(34, grpW * 0.34);
+            machines.forEach((m, i) => {
+              const cx = padL + (i + 0.5) * grpW;
+              // Day bar
+              const yD = toY(dayKW[i]);
+              ctx.fillStyle = '#38bdf8';
+              ctx.fillRect(cx - bw - 2, yD, bw, padT + ph - yD);
+              // Night bar
+              const yN = toY(nightKW[i]);
+              ctx.fillStyle = i === 2 ? '#fb7185' : '#fbbf24';
+              ctx.fillRect(cx + 2, yN, bw, padT + ph - yN);
+
+              ctx.fillStyle = i === 2 ? '#fb7185' : '#e2e8f0';
+              ctx.font = '700 10px monospace'; ctx.textAlign = 'center';
+              ctx.fillText(nightKW[i].toFixed(1), cx + 2 + bw / 2, yN - 5);
+              ctx.fillStyle = i === hoverM ? '#fff' : '#94a3b8';
+              ctx.fillText(m + (i === 2 ? ' ⚠' : ''), cx, h - 10);
+            });
+
+            ctx.fillStyle = '#e2e8f0'; ctx.font = '700 12px monospace'; ctx.textAlign = 'center';
+            ctx.fillText('Average Power Draw: Day (Blue) vs Night (Amber/Red) — Hover to Inspect', w / 2, 16);
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener('load', () => {
+      renderSidebar();
+      updateProgress();
+      selectMod('14-1');
+    });
+  </script>
+
+<!-- Back to Course Hub button -->
+<style>
+  .hub-back-btn {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 9999;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 8px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transition: background 0.15s, transform 0.15s;
+  }
+  .hub-back-btn:hover {
+    background: rgba(30, 41, 59, 0.98);
+    color: #7dd3fc;
+    transform: translateY(-1px);
+  }
+</style>
+<a href="index.html" class="hub-back-btn" title="Return to Engineering 10 Course Hub">← Course Hub</a>
+
+</body>
+</html>

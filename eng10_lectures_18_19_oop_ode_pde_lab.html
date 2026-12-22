@@ -1,0 +1,1606 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering 10: Python Animated Lab — Lectures 18–19 (OOP, ODEs &amp; PDEs)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1e293b;
+      --border: #1e293b;
+      --border-hi: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --rose: #f43f5e;
+      --violet: #a78bfa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+      background-size: 32px 32px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 4px; }
+
+    /* Shell */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.65); z-index: 45;
+    }
+    .sidebar {
+      width: 294px; flex-shrink: 0;
+      background: rgba(17, 24, 39, 0.98);
+      border-right: 1px solid var(--border-hi);
+      display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh;
+      z-index: 50; transition: transform 0.2s ease;
+    }
+    .sidebar.collapsed { display: none; }
+    .sidebar-head { padding: 18px 18px 14px; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #10b981);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-weight: 800; color: #0b1120; font-size: 13px;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
+    }
+    .brand h1 { font-size: 14px; font-weight: 800; color: #fff; }
+    .brand p { font-size: 11px; color: var(--cyan); font-family: var(--mono); }
+    .prog-wrap { margin-top: 12px; }
+    .prog-row { display: flex; justify-content: space-between; font-size: 11px; font-family: var(--mono); margin-bottom: 5px; }
+    .prog-track { height: 7px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--emerald)); transition: width 0.4s ease; }
+
+    .sidebar-nav { flex: 1; overflow-y: auto; padding: 12px; }
+    .nav-group { margin-bottom: 14px; }
+    .nav-group-title {
+      font-size: 10px; font-family: var(--mono); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim);
+      padding: 0 8px 6px;
+    }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent;
+      border: 1px solid transparent; border-radius: 10px;
+      padding: 9px 10px; margin-bottom: 4px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      color: var(--text); transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: rgba(30, 41, 59, 0.75); }
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+    .nav-btn .t { font-size: 12px; font-weight: 600; }
+    .nav-btn .f { font-size: 10px; font-family: var(--mono); color: var(--dim); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-hi); flex-shrink: 0; }
+    .dot.active { background: var(--cyan); }
+    .check-badge {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(16, 185, 129, 0.22); color: var(--emerald);
+      font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    /* Main Column & Top Bar */
+    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .top-bar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 17, 32, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-hi);
+      padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .main-stage { flex: 1; padding: 22px; max-width: 1380px; margin: 0 auto; width: 100%; }
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--panel); border: 1px solid var(--border-hi);
+      border-radius: 16px; padding: 18px 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+    }
+    .inner-box {
+      background: var(--bg); border: 1px solid var(--border-hi);
+      border-radius: 12px; padding: 14px;
+    }
+    .split-grid { display: grid; grid-template-columns: 7fr 5fr; gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .flex-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .flex-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+    /* Typography & Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 99px; font-size: 11px; font-family: var(--mono); font-weight: 600;
+      border: 1px solid var(--border-hi); background: rgba(30, 41, 59, 0.85); color: var(--text);
+    }
+    .badge-cyan { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.42); color: var(--cyan); }
+    .badge-amber { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.42); color: var(--amber); }
+    .badge-emerald { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.42); color: var(--emerald); }
+    .badge-rose { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.42); color: var(--rose); }
+    .badge-violet { background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.42); color: var(--violet); }
+
+    h2.mod-title { font-size: 21px; font-weight: 800; color: #fff; margin: 6px 0 8px; }
+    .sec-label { font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--cyan); font-weight: 700; margin-bottom: 10px; }
+
+    /* Buttons & Inputs */
+    .btn {
+      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border-hi); background: var(--card); color: var(--text);
+      cursor: pointer; transition: all 0.15s ease; font-family: var(--sans);
+    }
+    .btn:hover { background: #283548; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-mono { font-family: var(--mono); }
+    .btn-primary { background: var(--cyan); color: #082f49; border-color: var(--cyan); font-weight: 700; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-amber { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
+    .btn-emerald { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+    .btn-rose { background: rgba(244, 63, 94, 0.18); color: #fda4af; border-color: rgba(244, 63, 94, 0.45); }
+    .btn-violet { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.45); }
+
+    input[type="text"], input[type="number"], select {
+      background: var(--bg); border: 1px solid var(--border-hi); color: #fff;
+      border-radius: 8px; padding: 7px 10px; font-family: var(--mono); font-size: 13px;
+      outline: none; width: 100%;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--cyan); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+
+    /* Code & Console Panels */
+    .code-box {
+      background: var(--bg); border: 1px solid var(--border-hi);
+      border-radius: 12px; padding: 10px 0; overflow-x: auto;
+      font-family: var(--mono); font-size: 12px; line-height: 1.65;
+    }
+    .code-line {
+      display: flex; gap: 12px; padding: 1px 12px;
+      border-left: 3px solid transparent; transition: background 0.18s;
+    }
+    .code-line.active { background: rgba(56, 189, 248, 0.14); border-left-color: var(--cyan); }
+    .code-line.err { background: rgba(244, 63, 94, 0.18); border-left-color: var(--rose); }
+    .ln { color: #475569; width: 20px; text-align: right; user-select: none; flex-shrink: 0; }
+    .kw { color: #c084fc; font-weight: 600; }
+    .fn { color: #7dd3fc; }
+    .str { color: #6ee7b7; }
+    .num { color: #fde68a; }
+    .cmt { color: #64748b; font-style: italic; }
+
+    .console-box {
+      background: #060a14; border: 1px solid var(--border-hi);
+      border-radius: 12px; padding: 12px 14px;
+      font-family: var(--mono); font-size: 12px; color: #34d399;
+      white-space: pre-wrap; overflow-x: auto; line-height: 1.55;
+    }
+
+    .self-check code {
+      font-family: var(--mono); font-size: 12px; background: rgba(15, 23, 42, 0.85);
+      padding: 1px 5px; border-radius: 4px; color: #7dd3fc;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.38s ease; }
+
+    canvas { display: block; width: 100%; border-radius: 10px; }
+
+    @media (max-width: 1060px) { .split-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) {
+      .sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); display: flex; }
+      .sidebar-backdrop.open { display: block; }
+      .main-stage { padding: 14px; }
+      .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="backdrop" class="sidebar-backdrop"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-head">
+        <div class="brand">
+          <div class="brand-icon">∂/dt</div>
+          <div>
+            <h1>ENG 10 · Spring 2027</h1>
+            <p>Lectures 18–19 · OOP &amp; DEs</p>
+          </div>
+        </div>
+        <div class="prog-wrap">
+          <div class="prog-row">
+            <span style="color:var(--muted)">Lab Mastery</span>
+            <span id="progText" style="color:var(--emerald);font-weight:700">0 / 8 Solved</span>
+          </div>
+          <div class="prog-track"><div id="progFill" class="prog-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+      <nav id="sidebarNav" class="sidebar-nav"></nav>
+      <div style="padding:12px 16px;border-top:1px solid var(--border);font-size:11px;font-family:var(--mono);color:var(--dim);display:flex;justify-content:space-between;">
+        <span>Offline-Ready</span>
+        <span style="color:var(--cyan)">RK4 + FD Engine</span>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <header class="top-bar">
+        <div class="flex-row">
+          <button id="menuBtn" class="btn btn-mono" aria-label="Toggle Sidebar">☰</button>
+          <span id="topTopicBadge" class="badge badge-cyan">18-1 · classes-basics</span>
+        </div>
+        <div class="flex-row">
+          <button id="btnPrev" class="btn btn-mono">← Prev</button>
+          <button id="btnNext" class="btn btn-mono btn-primary">Next →</button>
+        </div>
+      </header>
+      <main class="main-stage">
+        <div id="stage" class="stack"></div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PURE JS NUMERICAL ENGINES (RK4 ODE + EVENT BISECTION + FD PDE)
+    // =========================================================================
+    const NumEngine = {
+      // Classic 4th-order Runge-Kutta step
+      rk4Step(f, t, y, dt) {
+        const k1 = f(t, y);
+        const y2 = y.map((v, i) => v + 0.5 * dt * k1[i]);
+        const k2 = f(t + 0.5 * dt, y2);
+        const y3 = y.map((v, i) => v + 0.5 * dt * k2[i]);
+        const k3 = f(t + 0.5 * dt, y3);
+        const y4 = y.map((v, i) => v + dt * k3[i]);
+        const k4 = f(t + dt, y4);
+        return y.map((v, i) => v + (dt / 6) * (k1[i] + 2 * k2[i] + 2 * k3[i] + k4[i]));
+      },
+
+      // solve_ivp equivalent with optional event detection (bisection zero-crossing)
+      solveIVP(f, tSpan, y0, opts = {}) {
+        const [t0, t1] = tSpan;
+        const dt = opts.dt || (t1 - t0) / 400;
+        const eventFn = opts.event || null;
+        const terminal = opts.terminal !== undefined ? opts.terminal : true;
+        const direction = opts.direction !== undefined ? opts.direction : 0;
+
+        let t = t0;
+        let y = [...y0];
+        const ts = [t];
+        const ys = [y];
+        const tEvents = [];
+        const yEvents = [];
+        let prevEv = eventFn ? eventFn(t, y) : 0;
+
+        const maxSteps = Math.ceil((t1 - t0) / dt) + 2;
+        for (let step = 0; step < maxSteps && t < t1 - 1e-12; step++) {
+          const h = Math.min(dt, t1 - t);
+          const yNext = this.rk4Step(f, t, y, h);
+          const tNext = t + h;
+
+          if (eventFn) {
+            const curEv = eventFn(tNext, yNext);
+            const crossed = (prevEv > 0 && curEv <= 0 && direction <= 0) ||
+                            (prevEv < 0 && curEv >= 0 && direction >= 0);
+            if (crossed && step > 0) {
+              // Bisection to locate exact zero crossing
+              let lo = 0, hi = h, yEv = yNext;
+              for (let b = 0; b < 30; b++) {
+                const mid = 0.5 * (lo + hi);
+                const ym = this.rk4Step(f, t, y, mid);
+                const em = eventFn(t + mid, ym);
+                if ((prevEv > 0 && em > 0) || (prevEv < 0 && em < 0)) lo = mid;
+                else { hi = mid; yEv = ym; }
+              }
+              const tEv = t + 0.5 * (lo + hi);
+              tEvents.push(tEv);
+              yEvents.push(yEv);
+              if (terminal) {
+                ts.push(tEv);
+                ys.push(yEv);
+                break;
+              }
+            }
+            prevEv = curEv;
+          }
+
+          t = tNext;
+          y = yNext;
+          ts.push(t);
+          ys.push(y);
+        }
+        return { t: ts, y: ys, tEvents, yEvents, success: true };
+      },
+
+      // Explicit 1-D Heat Equation step
+      heatStep(u, r, inPlace = false) {
+        if (inPlace) {
+          const arr = [...u];
+          for (let i = 1; i < arr.length - 1; i++) {
+            arr[i] = arr[i] + r * (arr[i + 1] - 2 * arr[i] + arr[i - 1]);
+          }
+          return arr;
+        }
+        const uNew = [...u];
+        for (let i = 1; i < u.length - 1; i++) {
+          uNew[i] = u[i] + r * (u[i + 1] - 2 * u[i] + u[i - 1]);
+        }
+        return uNew;
+      },
+
+      // Temperature (0..100 C) to RGB color for thermal rod
+      tempToColor(temp) {
+        const t = Math.max(0, Math.min(1, temp / 100));
+        const r = Math.round(56 + t * (244 - 56));
+        const g = Math.round(189 - t * (189 - 63));
+        const b = Math.round(248 - t * (248 - 94));
+        return `rgb(${r},${g},${b})`;
+      }
+    };
+
+    // =========================================================================
+    // 2. CORE APP STATE & HELPERS
+    // =========================================================================
+    const app = {
+      currentId: '18-1',
+      done: JSON.parse(localStorage.getItem('eng10_l18_19_done') || '{}'),
+      rafs: [],
+      timers: []
+    };
+
+    function clearLoops() {
+      app.rafs.forEach(id => cancelAnimationFrame(id));
+      app.rafs = [];
+      app.timers.forEach(id => clearInterval(id));
+      app.timers = [];
+    }
+
+    function startRAF(fn) {
+      let alive = true;
+      function tick(ts) {
+        if (!alive) return;
+        fn(ts);
+        app.rafs.push(requestAnimationFrame(tick));
+      }
+      app.rafs.push(requestAnimationFrame(tick));
+      return () => { alive = false; };
+    }
+
+    function setupCanvas(canvas, h = 230) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(280, canvas.parentElement.getBoundingClientRect().width - 2);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.height = h + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function hlPy(line) {
+      const esc = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const idx = esc.indexOf('#');
+      let c = idx >= 0 ? esc.slice(0, idx) : esc;
+      const cmt = idx >= 0 ? `<span class="cmt">${esc.slice(idx)}</span>` : '';
+      c = c.replace(/(f?"[^"]*"|f?'[^']*')/g, '<span class="str">$1</span>');
+      c = c.replace(/\b(class|def|return|import|from|for|in|not|if|else|elif|as|try|except|pass|None|True|False|and|or|is|lambda)\b/g, '<span class="kw">$1</span>');
+      c = c.replace(/\b(print|len|sum|round|super|isinstance|hasattr|type|max|min|solve_ivp|linspace|arange|full|zeros|maximum|sqrt|hypot|exp|sin|cos|copy|field|replace|asdict)\b(?=\()/g, '<span class="fn">$1</span>');
+      c = c.replace(/\b(\d+\.?\d*)\b/g, '<span class="num">$1</span>');
+      return c + cmt;
+    }
+
+    function renderCode(lines, activeLines = [], errLine = -1) {
+      const actSet = new Set(Array.isArray(activeLines) ? activeLines : [activeLines]);
+      return lines.map((l, i) => {
+        const n = i + 1;
+        const cls = n === errLine ? 'code-line err' : (actSet.has(n) ? 'code-line active' : 'code-line');
+        return `<div class="${cls}" data-ln="${n}"><span class="ln">${n}</span><span style="white-space:pre">${hlPy(l)}</span></div>`;
+      }).join('');
+    }
+
+    function markDone(id) {
+      app.done[id] = true;
+      localStorage.setItem('eng10_l18_19_done', JSON.stringify(app.done));
+      renderSidebar();
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const n = Object.keys(app.done).length;
+      document.getElementById('progText').textContent = `${n} / ${MODULES.length} Solved`;
+      document.getElementById('progFill').style.width = `${(n / MODULES.length) * 100}%`;
+    }
+
+    // =========================================================================
+    // 3. 8 MODULE DEFINITIONS
+    // =========================================================================
+    const MODULES = [
+      {
+        id: '18-1', group: 'Lecture 18 · OOP & Dataclasses', file: '18-1-classes-basics.ipynb', short: 'classes-basics',
+        title: 'Classes, Objects, Attributes, and Methods',
+        objectives: ['__init__, self, attributes & methods', '__repr__ for readable print(obj)', 'Class vs instance attributes (shared_log trap)'],
+        check: {
+          title: 'Self-Check: Instance vs Class & Implicit self',
+          prompt: '1) After <code>s = Sensor("A", 1.0); s.add_reading(20.0)</code>, does <code>Sensor.readings</code> exist? (<code>Yes</code> or <code>No</code>)<br>2) When you call <code>s.mean_calibrated()</code>, how many arguments does Python actually pass into the method?',
+          fields: [
+            { id: 'f1', label: 'Does Sensor.readings exist?', placeholder: 'No', expectedStr: 'No' },
+            { id: 'f2', label: 'Arguments passed by Python', placeholder: 'int', expected: 1 }
+          ],
+          steps: [
+            '<strong>No</strong> — <code>readings</code> is an <em>instance</em> attribute created on <code>self</code> inside <code>__init__</code>, so <code>s.readings</code> is <code>[20.0]</code> while <code>Sensor.readings</code> raises <code>AttributeError</code>.',
+            'Python translates <code>s.mean_calibrated()</code> into <code>Sensor.mean_calibrated(s)</code>, passing <strong>1</strong> argument (<code>s</code> as <code>self</code>).'
+          ]
+        }
+      },
+      {
+        id: '18-2', group: 'Lecture 18 · OOP & Dataclasses', file: '18-2-inheritance.ipynb', short: 'inheritance',
+        title: 'Inheritance, Polymorphism, and Abstract Base Classes',
+        objectives: ['class Child(Parent) & super().__init__()', 'Polymorphism: one loop, many subclasses', 'ABC & @abstractmethod contract'],
+        check: {
+          title: 'Self-Check: Missing super() & ABC Template Methods',
+          prompt: '1) If <code>TempSensor(Sensor)</code> defines <code>__init__</code> but forgets <code>super().__init__(...)</code>, calling <code>ts.add_reading(20.0)</code> raises <code>AttributeError</code> because which attribute is missing?<br>2) True or False: An abstract base class (<code>ABC</code>) can include concrete methods like <code>mean_calibrated()</code> that call an <code>@abstractmethod</code>.',
+          fields: [
+            { id: 'f1', label: 'Missing attribute name', placeholder: 'readings', expectedStr: 'readings' },
+            { id: 'f2', label: 'True or False', placeholder: 'True', expectedStr: 'True' }
+          ],
+          steps: [
+            'Without <code>super().__init__()</code>, <code>self.readings = []</code> never ran, so <strong>readings</strong> is missing.',
+            '<strong>True</strong> — that is the <em>template method</em> pattern: shared workflow on the ABC calling a subclass-specific primitive.'
+          ]
+        }
+      },
+      {
+        id: '18-3', group: 'Lecture 18 · OOP & Dataclasses', file: '18-3-dataclasses.ipynb', short: 'dataclasses',
+        title: '@dataclass, @property, and Immutability',
+        objectives: ['Free __init__, __repr__, value __eq__', '@property computed attributes (no parens)', 'frozen=True, replace() & field(default_factory=list)'],
+        check: {
+          title: 'Self-Check: Value Equality & Updating Frozen Dataclasses',
+          prompt: '1) For two dataclass instances <code>c1</code> and <code>c2</code> with identical fields, what is <code>c1 == c2</code> (<code>True</code> or <code>False</code>)?<br>2) What function from <code>dataclasses</code> creates an updated copy of a <code>frozen=True</code> instance?',
+          fields: [
+            { id: 'f1', label: 'c1 == c2 in a dataclass', placeholder: 'True', expectedStr: 'True' },
+            { id: 'f2', label: 'Function name', placeholder: 'replace', expectedAny: ['replace', 'replace()', 'dataclasses.replace'] }
+          ],
+          steps: [
+            '<code>@dataclass</code> generates value-based <code>__eq__</code> automatically, so <code>c1 == c2</code> is <strong>True</strong> (unlike a manual class without <code>__eq__</code>).',
+            'Use <strong><code>replace(old, field=new)</code></strong> to build a new frozen instance with one field changed.'
+          ]
+        }
+      },
+      {
+        id: '18-4', group: 'Lecture 18 · OOP & Dataclasses', file: '18-4-if-time.ipynb', short: 'ENV-3 OOP Workbench',
+        title: 'Lecture 18 Capstone: ENV-3 Sensor Fleet Workbench',
+        objectives: ['One Sensor object per serial number', 'Mixed fleet with FlaggedTempSensor & isinstance', 'Readings as dataclasses + asdict()'],
+        check: {
+          title: 'Self-Check: Polymorphism vs isinstance',
+          prompt: 'In the mixed ENV-3 fleet, <code>FlaggedTempSensor</code> is used for <code>ENV-3C</code>. Should you use <code>polymorphism</code> or <code>isinstance</code> to drive <em>behaviour</em> (like computing <code>mean_calibrated()</code>)?',
+          fields: [
+            { id: 'f1', label: 'polymorphism or isinstance', placeholder: 'polymorphism', expectedStr: 'polymorphism' }
+          ],
+          steps: [
+            'Use <strong>polymorphism</strong> for behaviour (every subclass implements <code>mean_calibrated()</code>) and reserve <code>isinstance</code> for presentation/display notes.'
+          ]
+        }
+      },
+      {
+        id: '19-1', group: 'Lecture 19 · ODEs & PDEs', file: '19-1-ode-intro.ipynb', short: 'ode-intro',
+        title: 'Solving ODEs: Initial Value Problems (solve_ivp)',
+        objectives: ['Rule f(t, y) & initial condition [y0]', 'Slope fields, t_eval & sol.y[0]', 'rtol/atol accuracy & method="LSODA" for stiff ODEs'],
+        check: {
+          title: 'Self-Check: solve_ivp Output & Stiff Solvers',
+          prompt: '1) After solving a 1-variable IVP into <code>sol</code>, which expression gives the 1-D array of solved values (<code>sol.y</code> or <code>sol.y[0]</code>)?<br>2) If a solve is mysteriously slow due to stiffness, which implicit/switching method should you try (e.g. <code>LSODA</code>)?',
+          fields: [
+            { id: 'f1', label: '1-D values array', placeholder: 'sol.y[0]', expectedAny: ['sol.y[0]', 'y[0]'] },
+            { id: 'f2', label: 'Stiff solver method', placeholder: 'LSODA', expectedAny: ['LSODA', 'BDF', 'Radau'] }
+          ],
+          steps: [
+            '<code>sol.y</code> is 2-D with shape <code>(1, N)</code>, so <strong><code>sol.y[0]</code></strong> extracts the 1-D array.',
+            'Try <strong><code>LSODA</code></strong> (or <code>BDF</code> / <code>Radau</code>) when an explicit solver like <code>RK45</code> stalls on a stiff problem.'
+          ]
+        }
+      },
+      {
+        id: '19-2', group: 'Lecture 19 · ODEs & PDEs', file: '19-2-ode-systems.ipynb', short: 'ode-systems',
+        title: 'Systems of ODEs, Second-Order Trick, and Events',
+        objectives: ['Coupled systems (A -> B -> C)', 'State-vector trick [x, v] for m x\'\' + c x\' + k x = 0', 'Stopping at zero crossings with events & terminal=True'],
+        check: {
+          title: 'Self-Check: Indexing Systems & Terminal Events',
+          prompt: '1) For the damped oscillator with state <code>[x, v]</code>, which expression gives velocity over all time (<code>sol.y[1]</code> or <code>sol.y[:, 1]</code>)?<br>2) What attribute on an event function must be set to <code>True</code> so <code>solve_ivp</code> stops when the event fires?',
+          fields: [
+            { id: 'f1', label: 'Velocity over all time', placeholder: 'sol.y[1]', expectedAny: ['sol.y[1]', 'y[1]'] },
+            { id: 'f2', label: 'Event attribute name', placeholder: 'terminal', expectedAny: ['terminal', '.terminal', 'event.terminal'] }
+          ],
+          steps: [
+            'Rows of <code>sol.y</code> are state variables and columns are times, so <strong><code>sol.y[1]</code></strong> is velocity over all time.',
+            'Setting <strong><code>terminal = True</code></strong> tells <code>solve_ivp</code> to halt integration at the zero crossing.'
+          ]
+        }
+      },
+      {
+        id: '19-3', group: 'Lecture 19 · ODEs & PDEs', file: '19-3-pde-intro.ipynb', short: 'pde-intro',
+        title: 'Finite Differences and the 1-D Heat Equation',
+        objectives: ['3-slice stencil (u[2:] - 2*u[1:-1] + u[:-2]) / dx**2', 'u_new = u.copy() vs in-place corruption', 'Stability limit r = alpha*dt/dx**2 <= 0.5'],
+        check: {
+          title: 'Self-Check: Heat Equation Stability Limit',
+          prompt: '1) For the explicit 1-D heat equation, <code>r = alpha * dt / dx**2</code> must be at most what number to stay stable?<br>2) Why must we build <code>u_new = u.copy()</code> instead of updating <code>u[1:-1]</code> in place? (type <code>neighbors</code>)',
+          fields: [
+            { id: 'f1', label: 'Max stable r', placeholder: '0.5', expected: 0.5 },
+            { id: 'f2', label: 'Keyword', placeholder: 'neighbors', expectedAny: ['neighbors', 'neighbours', 'old', 'overwrite'] }
+          ],
+          steps: [
+            'The explicit stability limit is <code>r &lt;= 0.5</code>; above <strong>0.5</strong> the solution oscillates and explodes.',
+            'Updating in place overwrites values while you are still reading <strong>neighbors</strong> from the old time step.'
+          ]
+        }
+      },
+      {
+        id: '19-4', group: 'Lecture 19 · ODEs & PDEs', file: '19-4-if-time.ipynb', short: 'ODE/PDE Capstone',
+        title: 'Lecture 19 Capstone: Tank, Projectile & Heated Rod',
+        objectives: ['Torricelli draining tank & np.maximum guard', 'Projectile with air drag vs vacuum parabola', 'Heated rod reaching linear steady state (50.000 °C)'],
+        check: {
+          title: 'Self-Check: Guards & Steady-State Shape',
+          prompt: '1) In the heated rod with <code>u[0]=100</code> and <code>u[-1]=0</code>, what is the analytic steady-state temperature (°C) at the midpoint <code>x = L/2</code>?<br>2) What geometric shape is the steady-state temperature profile of the 1-D heat equation? (<code>line</code> or <code>parabola</code>)',
+          fields: [
+            { id: 'f1', label: 'Midpoint steady-state (°C)', placeholder: '50', expected: 50 },
+            { id: 'f2', label: 'Profile shape', placeholder: 'line', expectedAny: ['line', 'straight line', 'linear'] }
+          ],
+          steps: [
+            'At steady state <code>du/dt = 0</code> so curvature <code>d2u/dx2 = 0</code> everywhere → a straight <strong>line</strong> from 100 to 0.',
+            'Halfway along the rod, <code>100 * (1 - 0.5)</code> = <strong>50.0 °C</strong>.'
+          ]
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 4. NAVIGATION & SELF-CHECK RENDERING
+    // =========================================================================
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNav');
+      const groups = [...new Set(MODULES.map(m => m.group))];
+      nav.innerHTML = groups.map(g => {
+        const items = MODULES.filter(m => m.group === g);
+        return `<div class="nav-group">
+          <div class="nav-group-title">${g}</div>
+          ${items.map(m => {
+            const act = m.id === app.currentId;
+            const done = !!app.done[m.id];
+            return `<button class="nav-btn ${act ? 'active' : ''}" onclick="selectMod('${m.id}')">
+              <div><div class="t">${m.id} · ${m.short}</div><div class="f">${m.file}</div></div>
+              ${done ? '<span class="check-badge">✓</span>' : `<span class="dot ${act ? 'active' : ''}"></span>`}
+            </button>`;
+          }).join('')}
+        </div>`;
+      }).join('');
+    }
+
+    function selectMod(id) {
+      clearLoops();
+      app.currentId = id;
+      const idx = MODULES.findIndex(x => x.id === id);
+      const m = MODULES[idx];
+      document.getElementById('topTopicBadge').textContent = `${m.id} · ${m.short}`;
+      document.getElementById('btnPrev').disabled = idx === 0;
+      document.getElementById('btnNext').disabled = idx === MODULES.length - 1;
+      closeDrawer();
+      renderSidebar();
+      renderModule(m);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    const sb = document.getElementById('sidebar'), bd = document.getElementById('backdrop');
+    document.getElementById('menuBtn').onclick = () => {
+      if (window.innerWidth <= 860) { sb.classList.toggle('open'); bd.classList.toggle('open'); }
+      else sb.classList.toggle('collapsed');
+    };
+    function closeDrawer() { sb.classList.remove('open'); bd.classList.remove('open'); }
+    bd.onclick = closeDrawer;
+    document.getElementById('btnPrev').onclick = () => {
+      const i = MODULES.findIndex(x => x.id === app.currentId);
+      if (i > 0) selectMod(MODULES[i - 1].id);
+    };
+    document.getElementById('btnNext').onclick = () => {
+      const i = MODULES.findIndex(x => x.id === app.currentId);
+      if (i < MODULES.length - 1) selectMod(MODULES[i + 1].id);
+    };
+
+    function buildCheckHTML(m) {
+      const c = m.check, done = !!app.done[m.id];
+      return `
+        <section class="card self-check" style="${done ? 'border-color:rgba(16,185,129,0.45)' : ''}">
+          <div class="flex-between" style="margin-bottom:8px">
+            <div class="flex-row">
+              <span class="badge badge-amber">Self-Check</span>
+              <h3 style="font-size:15px;font-weight:700;color:#fff">${c.title}</h3>
+            </div>
+            ${done ? '<span class="badge badge-emerald">✓ Completed</span>' : ''}
+          </div>
+          <p style="font-size:13.5px;color:#cbd5e1;margin-bottom:14px">${c.prompt}</p>
+          <div class="grid-${Math.min(c.fields.length, 2)}" style="margin-bottom:14px">
+            ${c.fields.map(f => `<div><label style="display:block;font-size:11px;font-family:var(--mono);color:var(--muted);margin-bottom:4px">${f.label}</label><input id="chk_${f.id}" type="text" placeholder="${f.placeholder}" /></div>`).join('')}
+          </div>
+          <div class="flex-row">
+            <button class="btn btn-primary" onclick="verifyCheck('${m.id}')">Check Answer</button>
+            <button class="btn" onclick="const s=document.getElementById('chkSteps');s.style.display=s.style.display==='block'?'none':'block'">Show Step-by-Step</button>
+            <span id="chkMsg" style="font-size:13px;font-weight:600"></span>
+          </div>
+          <div id="chkSteps" class="inner-box" style="display:none;margin-top:14px">
+            <div class="sec-label" style="margin-bottom:6px">Step-by-Step Solution</div>
+            <ul style="margin-left:18px;font-size:13px;color:#cbd5e1;display:flex;flex-direction:column;gap:5px">
+              ${c.steps.map(s => `<li>${s}</li>`).join('')}
+            </ul>
+          </div>
+        </section>`;
+    }
+
+    function verifyCheck(id) {
+      const m = MODULES.find(x => x.id === id);
+      let okAll = true;
+      m.check.fields.forEach(f => {
+        const el = document.getElementById('chk_' + f.id);
+        const raw = (el.value || '').trim();
+        let ok = false;
+        if (f.expectedAny) ok = f.expectedAny.some(a => raw.replace(/\s+/g,'').toLowerCase() === a.replace(/\s+/g,'').toLowerCase());
+        else if (f.expectedStr !== undefined) ok = raw.replace(/^['"]|['"]$/g,'').toLowerCase() === f.expectedStr.toLowerCase();
+        else { const num = parseFloat(raw); ok = !isNaN(num) && Math.abs(num - f.expected) <= 0.01; }
+        el.style.borderColor = ok ? 'var(--emerald)' : 'var(--rose)';
+        if (!ok) okAll = false;
+      });
+      const msg = document.getElementById('chkMsg');
+      if (okAll) { msg.style.color = 'var(--emerald)'; msg.textContent = '✓ Correct! Module marked complete.'; markDone(id); }
+      else { msg.style.color = 'var(--rose)'; msg.textContent = '✗ Not quite — check highlighted field or view Step-by-Step.'; }
+    }
+
+    function renderModule(m) {
+      document.getElementById('stage').innerHTML = `
+        <header class="card">
+          <div class="flex-row"><span class="badge badge-cyan">${m.file}</span><span class="badge">${m.group}</span></div>
+          <h2 class="mod-title">${m.title}</h2>
+          <div class="flex-row">${m.objectives.map(o => `<span class="badge">✦ ${o}</span>`).join('')}</div>
+        </header>
+        <div id="ws"></div>
+        ${buildCheckHTML(m)}
+      `;
+      ({
+        '18-1': mount18_1, '18-2': mount18_2, '18-3': mount18_3, '18-4': mount18_4,
+        '19-1': mount19_1, '19-2': mount19_2, '19-3': mount19_3, '19-4': mount19_4
+      })[m.id]();
+    }
+
+    // =========================================================================
+    // MODULE 18-1: CLASSES BASICS
+    // =========================================================================
+    function mount18_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'sensor';
+      let instances = [
+        { id: 'ENV-3A', k: 1.02, readings: [22.72, 22.57, 22.76], addr: '0x7f1a4c01' }
+      ];
+      let selIdx = 0;
+      let reprOn = true;
+      let lastCall = 's.add_reading(22.76)  →  Sensor.add_reading(s, 22.76)';
+      let customVal = '22.90';
+
+      // Gauge state
+      let gA_read = [], gB_read = [], sharedLog = [], gaugeMsg = 'Click a button to test instance vs class attributes.';
+      let gaugeErr = false;
+
+      function draw() {
+        clearLoops();
+        const s = instances[selIdx];
+        const cal = s.readings.map(r => +(r * s.k).toFixed(4));
+        const mean = cal.length ? cal.reduce((a, b) => a + b, 0) / cal.length : 0;
+        const reprStr = reprOn
+          ? `Sensor('${s.id}', k=${s.k}, N=${s.readings.length})`
+          : `<__main__.Sensor object at ${s.addr}>`;
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='sensor'?'btn-primary':''}" id="t181s">1. Sensor Blueprint &amp; Live Instances</button>
+                <button class="btn ${tab==='gauge'?'btn-primary':''}" id="t181g">2. Class vs Instance Trap (Gauge)</button>
+              </div>
+              ${tab === 'sensor' ? `
+                <div class="flex-between">
+                  <div class="flex-row">
+                    ${instances.map((inst, i) => `<button class="btn btn-mono ${i===selIdx?'btn-primary':''}" onclick="selInst(${i})">${inst.id} (k=${inst.k})</button>`).join('')}
+                    <button class="btn btn-emerald btn-mono" id="bNewInst">+ Add ENV-3B</button>
+                  </div>
+                  <label class="badge ${reprOn?'badge-emerald':'badge-amber'}" style="cursor:pointer"><input type="checkbox" id="chkRepr" ${reprOn?'checked':''}/> __repr__ ON</label>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--amber);margin-bottom:6px">Implicit <code>self</code> binding: ${lastCall}</div>
+                  <div style="color:var(--cyan);font-weight:700">print(s) → ${reprStr}</div>
+                  <div style="margin-top:6px">self.readings = [${s.readings.join(', ')}]</div>
+                  <div style="color:var(--emerald);margin-top:4px">s.calibrate() = [${cal.join(', ')}] · mean_calibrated() = <strong>${mean.toFixed(4)} °C</strong></div>
+                </div>
+                <div class="flex-row">
+                  <input id="inRaw" type="number" step="0.01" value="${customVal}" style="width:110px" />
+                  <button class="btn btn-primary btn-mono" id="bPush">s.add_reading()</button>
+                  <button class="btn btn-mono" id="bClrR">Clear readings</button>
+                </div>
+              ` : `
+                <div class="grid-2" style="font-family:var(--mono);font-size:12px">
+                  <div class="inner-box" style="border-color:var(--cyan)">
+                    <div style="color:var(--cyan);font-weight:700">a = Gauge("G1")</div>
+                    <div style="margin-top:6px">a.units = "kPa" <span class="badge">class</span></div>
+                    <div>a.readings = [${gA_read.join(', ')}]</div>
+                    <div style="color:${sharedLog.length?'var(--rose)':'var(--muted)'}">a.shared_log = [${sharedLog.map(x=>`"${x}"`).join(', ')}]</div>
+                  </div>
+                  <div class="inner-box" style="border-color:var(--amber)">
+                    <div style="color:var(--amber);font-weight:700">b = Gauge("G2")</div>
+                    <div style="margin-top:6px">b.units = "kPa" <span class="badge">class</span></div>
+                    <div>b.readings = [${gB_read.join(', ')}]</div>
+                    <div style="color:${sharedLog.length?'var(--rose)':'var(--muted)'}">b.shared_log = [${sharedLog.map(x=>`"${x}"`).join(', ')}]</div>
+                  </div>
+                </div>
+                <div class="flex-row">
+                  <button class="btn btn-emerald btn-mono" id="bGInst">a.readings.append(101.3)</button>
+                  <button class="btn btn-rose btn-mono" id="bGCls">a.shared_log.append("G1 read")</button>
+                  <button class="btn btn-mono" id="bHas">hasattr(a, "gid") / "serial"</button>
+                  <button class="btn btn-amber btn-mono" id="bAttrErr">a.serial (AttributeError)</button>
+                </div>
+                <div class="console-box ${gaugeErr?'shake':''}" style="color:${gaugeErr?'var(--rose)':'var(--emerald)'}">${gaugeMsg}</div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='sensor' ? [
+                'class Sensor:',
+                '    def __init__(self, sensor_id, k):',
+                '        self.sensor_id = sensor_id',
+                '        self.calibration_factor = k',
+                '        self.readings = []   # fresh per instance',
+                '    def add_reading(self, raw_c):',
+                '        self.readings.append(raw_c)',
+                '    def mean_calibrated(self):',
+                '        cal = [r*self.calibration_factor for r in self.readings]',
+                '        return sum(cal)/len(cal) if cal else 0.0',
+                reprOn ? '    def __repr__(self): return f"Sensor({self.sensor_id!r}, ...)"' : '    # __repr__ omitted -> memory address!'
+              ] : [
+                'class Gauge:',
+                '    units = "kPa"        # class attribute',
+                '    shared_log = []      # TRAP: shared by ALL!',
+                '    def __init__(self, gid):',
+                '        self.gid = gid',
+                '        self.readings = []   # per-instance list'
+              ], tab==='sensor' ? 6 : 3, gaugeErr ? 3 : -1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t181s').onclick = () => { tab = 'sensor'; draw(); };
+        document.getElementById('t181g').onclick = () => { tab = 'gauge'; draw(); };
+        if (tab === 'sensor') {
+          window.selInst = i => { selIdx = i; draw(); };
+          document.getElementById('bNewInst').onclick = () => {
+            if (instances.length < 3) {
+              const id = instances.length === 1 ? 'ENV-3B' : 'ENV-3C';
+              const k = instances.length === 1 ? 0.98 : 1.04;
+              instances.push({ id, k, readings: [], addr: '0x7f1a4c0' + (instances.length + 1) });
+              selIdx = instances.length - 1;
+              lastCall = `Sensor("${id}", ${k})  →  __init__(self, "${id}", ${k})`;
+              draw();
+            }
+          };
+          document.getElementById('chkRepr').onchange = e => { reprOn = e.target.checked; draw(); };
+          document.getElementById('inRaw').oninput = e => { customVal = e.target.value; };
+          document.getElementById('bPush').onclick = () => {
+            const v = parseFloat(customVal);
+            if (!isNaN(v)) {
+              s.readings.push(v);
+              lastCall = `s.add_reading(${v})  →  Sensor.add_reading(s, ${v})`;
+              draw();
+            }
+          };
+          document.getElementById('bClrR').onclick = () => { s.readings = []; draw(); };
+        } else {
+          document.getElementById('bGInst').onclick = () => { gA_read.push(101.3); gaugeErr = false; gaugeMsg = 'b.readings is still [] — each instance owns its own list!'; draw(); };
+          document.getElementById('bGCls').onclick = () => { sharedLog.push('G1 read'); gaugeErr = true; gaugeMsg = "TRAP! b.shared_log ALSO has ['G1 read'] because class lists are shared!"; draw(); };
+          document.getElementById('bHas').onclick = () => { gaugeErr = false; gaugeMsg = 'hasattr(a, "gid") -> True  |  hasattr(a, "serial") -> False'; draw(); };
+          document.getElementById('bAttrErr').onclick = () => { gaugeErr = true; gaugeMsg = "AttributeError: 'Gauge' object has no attribute 'serial'"; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 18-2: INHERITANCE, POLYMORPHISM & ABCS
+    // =========================================================================
+    function mount18_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'super';
+      let useSuper = true;
+      let superErr = false;
+      let abcChoice = 'linear'; // sensor | broken | linear
+
+      const readings3C = [23.25, 23.40, 23.10, 23.55, 23.46];
+      const cal3C = readings3C.map(r => r * 1.04);
+      const mean3C = cal3C.reduce((a, b) => a + b, 0) / cal3C.length;
+      const oos3C = cal3C.filter(c => c < 22.5 || c > 23.5).length;
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='super'?'btn-primary':''}" id="t182s">1. TempSensor(Sensor) &amp; super()</button>
+                <button class="btn ${tab==='poly'?'btn-primary':''}" id="t182p">2. Polymorphism &amp; ABC Gatekeeper</button>
+              </div>
+              ${tab === 'super' ? `
+                <div class="flex-between">
+                  <label class="badge ${useSuper?'badge-emerald':'badge-rose'}" style="cursor:pointer"><input type="checkbox" id="chkSup" ${useSuper?'checked':''}/> Call super().__init__(sensor_id, k)</label>
+                  <button class="btn btn-primary btn-mono" id="bRunAdd">Call ts.add_reading(23.25)</button>
+                </div>
+                <div class="inner-box ${superErr?'shake':''}" style="font-family:var(--mono);font-size:12px;border-color:${superErr?'var(--rose)':'var(--cyan)'}">
+                  <div style="color:var(--cyan);font-weight:700;margin-bottom:6px">Hierarchy: Sensor (Parent) ──▶ TempSensor (Child)</div>
+                  ${superErr
+                    ? `<div style="color:var(--rose)">AttributeError: 'TempSensor' object has no attribute 'readings'!<br>Because super().__init__() was omitted, self.readings was never created.</div>`
+                    : `<div style="color:var(--emerald)">ts = TempSensor("ENV-3C", 1.04, 22.5, 23.5)</div>
+                       <div style="margin-top:6px">super().summary() → "ENV-3C: N=5, mean=${mean3C.toFixed(3)}"</div>
+                       <div style="color:var(--amber);margin-top:4px">ts.summary() → "ENV-3C: N=5, mean=${mean3C.toFixed(3)}, out_of_spec=${oos3C}/5 (spec 22.5-23.5)"</div>`}
+                </div>
+              ` : `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--cyan);font-weight:700;margin-bottom:8px">Polymorphism: One Loop, 3 Subclasses (raw = 22.7)</div>
+                  <div class="grid-3" style="text-align:center">
+                    <div class="inner-box"><div style="color:var(--muted)">Sensor("ENV-LIN", 1.02)</div><strong style="color:var(--emerald)">23.1540</strong></div>
+                    <div class="inner-box"><div style="color:var(--muted)">OffsetTempSensor(+0.5)</div><strong style="color:var(--amber)">23.2000</strong></div>
+                    <div class="inner-box"><div style="color:var(--muted)">TwoPoint(1.01, -0.2)</div><strong style="color:var(--cyan)">22.7270</strong></div>
+                  </div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--violet);font-weight:700;margin-bottom:8px">ABC Contract Gatekeeper (@abstractmethod calibrate)</div>
+                  <div class="flex-row" style="margin-bottom:10px">
+                    <button class="btn btn-mono ${abcChoice==='sensor'?'btn-rose':''}" onclick="setAbc('sensor')">Sensor("X")</button>
+                    <button class="btn btn-mono ${abcChoice==='broken'?'btn-rose':''}" onclick="setAbc('broken')">BrokenSensor("BAD")</button>
+                    <button class="btn btn-mono ${abcChoice==='linear'?'btn-emerald':''}" onclick="setAbc('linear')">LinearTempSensor("ENV-3A", 1.02)</button>
+                  </div>
+                  <div class="console-box ${abcChoice!=='linear'?'shake':''}" style="color:${abcChoice==='linear'?'var(--emerald)':'var(--rose)'}">${
+                    abcChoice==='sensor' ? "TypeError: Can't instantiate abstract class Sensor with abstract method calibrate" :
+                    abcChoice==='broken' ? "TypeError: Can't instantiate abstract class BrokenSensor with abstract method calibrate" :
+                    "✓ Valid concrete subclass! Template method s.mean_calibrated() = 23.1369"
+                  }</div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='super' ? [
+                'class TempSensor(Sensor):',
+                '    def __init__(self, sid, k, low, high):',
+                useSuper ? '        super().__init__(sid, k)' : '        # FORGOT super().__init__(sid, k)!',
+                '        self.spec_low = low; self.spec_high = high',
+                '    def summary(self):',
+                '        base = super().summary()',
+                '        return f"{base}, out_of_spec={len(self.out_of_spec())}"'
+              ] : [
+                'class Sensor(ABC):',
+                '    @abstractmethod',
+                '    def calibrate(self): ...',
+                '    def mean_calibrated(self):   # template method',
+                '        cal = self.calibrate()',
+                '        return sum(cal) / len(cal)'
+              ], tab==='super' ? 3 : 2, superErr ? 3 : -1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t182s').onclick = () => { tab = 'super'; draw(); };
+        document.getElementById('t182p').onclick = () => { tab = 'poly'; draw(); };
+        if (tab === 'super') {
+          document.getElementById('chkSup').onchange = e => { useSuper = e.target.checked; superErr = false; draw(); };
+          document.getElementById('bRunAdd').onclick = () => { superErr = !useSuper; draw(); };
+        } else {
+          window.setAbc = c => { abcChoice = c; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 18-3: DATACLASSES
+    // =========================================================================
+    function mount18_3() {
+      const ws = document.getElementById('ws');
+      let tab = 'dc';
+      let useDC = true, rawC = 22.72, kVal = 1.02, propTrap = false;
+      let frozenErr = false, replaced = false, useFactory = true, b1 = [22.7], b2 = [];
+
+      function draw() {
+        clearLoops();
+        const calC = rawC * kVal;
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='dc'?'btn-primary':''}" id="t183d">1. @dataclass vs Manual &amp; @property</button>
+                <button class="btn ${tab==='frz'?'btn-primary':''}" id="t183f">2. frozen=True, replace() &amp; default_factory</button>
+              </div>
+              ${tab === 'dc' ? `
+                <div class="flex-between">
+                  <label class="badge ${useDC?'badge-emerald':'badge-amber'}" style="cursor:pointer"><input type="checkbox" id="chkDC" ${useDC?'checked':''}/> Use @dataclass</label>
+                  <button class="btn btn-rose btn-mono" id="bPropTrap">Trap: r.calibrated_c()</button>
+                </div>
+                <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div><div class="flex-between"><span>raw_c</span><strong>${rawC.toFixed(2)}</strong></div><input id="slRaw" type="range" min="20" max="26" step="0.05" value="${rawC}" /></div>
+                  <div><div class="flex-between"><span>calibration_factor</span><strong>${kVal.toFixed(2)}</strong></div><input id="slK" type="range" min="0.95" max="1.10" step="0.01" value="${kVal}" /></div>
+                </div>
+                <div class="console-box ${propTrap?'shake':''}" style="color:${propTrap?'var(--rose)':'var(--emerald)'}">${
+                  propTrap ? "TypeError: 'float' object is not callable! Access @property WITHOUT parens: r.calibrated_c" :
+                  `print(r1)          -> ${useDC ? `Reading(sensor_id='ENV-3A', raw_c=${rawC.toFixed(2)}, k=${kVal.toFixed(2)})` : '<__main__.ReadingManual object at 0x7f...>'}\nr1 == r2           -> ${useDC ? 'True (value equality!)' : 'False (identity only)'}\nr1.calibrated_c    -> ${calC.toFixed(4)} °C`
+                }</div>
+              ` : `
+                <div class="flex-row">
+                  <button class="btn btn-rose btn-mono" id="bFrzMut">env3_spec.spec_high = 24.0</button>
+                  <button class="btn btn-emerald btn-mono" id="bFrzRep">replace(env3_spec, spec_high=24.0)</button>
+                </div>
+                <div class="console-box ${frozenErr?'shake':''}" style="color:${frozenErr?'var(--rose)':'var(--emerald)'}">${
+                  frozenErr ? "FrozenInstanceError: cannot assign to field 'spec_high'" :
+                  replaced ? "wider = SensorSpec('ENV-3', 22.5, 24.0, 1.0)\nwider.spec_high=24.0, env3_spec.spec_high=23.5, wider is env3_spec -> False ✓" :
+                  "env3_spec = SensorSpec('ENV-3', 22.5, 23.5, 1.0)  [frozen=True, hashable]"
+                }</div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-between" style="margin-bottom:8px">
+                    <span>SensorBatch mutable default:</span>
+                    <button class="btn btn-mono ${useFactory?'btn-emerald':'btn-rose'}" id="bFac">${useFactory ? 'field(default_factory=list) ✓' : 'Naive = [] (SHARED!) ✗'}</button>
+                  </div>
+                  <div>b1.readings = [${b1.join(', ')}] · b2.readings = <strong style="color:${useFactory?'var(--emerald)':'var(--rose)'}">[${useFactory ? b2.join(', ') : b1.join(', ')}]</strong></div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='dc' ? [
+                '@dataclass',
+                'class Reading:',
+                '    sensor_id: str; raw_c: float; calibration_factor: float = 1.0',
+                '    @property',
+                '    def calibrated_c(self): return self.raw_c * self.calibration_factor'
+              ] : [
+                '@dataclass(frozen=True)',
+                'class SensorSpec: model: str; spec_low: float; spec_high: float',
+                'wider = replace(env3_spec, spec_high=24.0)',
+                'readings: List[float] = field(default_factory=list)'
+              ], 1, (propTrap || frozenErr) ? 2 : -1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t183d').onclick = () => { tab = 'dc'; propTrap = false; draw(); };
+        document.getElementById('t183f').onclick = () => { tab = 'frz'; draw(); };
+        if (tab === 'dc') {
+          document.getElementById('chkDC').onchange = e => { useDC = e.target.checked; propTrap = false; draw(); };
+          document.getElementById('slRaw').oninput = e => { rawC = +e.target.value; propTrap = false; draw(); };
+          document.getElementById('slK').oninput = e => { kVal = +e.target.value; propTrap = false; draw(); };
+          document.getElementById('bPropTrap').onclick = () => { propTrap = true; draw(); };
+        } else {
+          document.getElementById('bFrzMut').onclick = () => { frozenErr = true; replaced = false; draw(); };
+          document.getElementById('bFrzRep').onclick = () => { frozenErr = false; replaced = true; draw(); };
+          document.getElementById('bFac').onclick = () => { useFactory = !useFactory; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 18-4: LECTURE 18 CAPSTONE (3-TAB ENV-3 WORKBENCH)
+    // =========================================================================
+    function mount18_4() {
+      const ws = document.getElementById('ws');
+      let tab = 'one';
+      const fleet = [
+        { sid: 'ENV-3A', k: 1.02, loc: 'north', raws: [22.25, 22.30, 22.40, 22.35] },
+        { sid: 'ENV-3B', k: 0.98, loc: 'south', raws: [23.10, 23.00, 22.95, 23.05] },
+        { sid: 'ENV-3C', k: 1.04, loc: 'north', raws: [23.25, 23.40, 23.46, 23.55] },
+        { sid: 'ENV-3D', k: 1.00, loc: 'south', raws: [22.80, 22.75, 22.90, 22.85] }
+      ];
+      const means = fleet.map(f => (f.raws.reduce((a, b) => a + b * f.k, 0) / f.raws.length));
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="card stack" style="gap:16px">
+            <div class="flex-row">
+              <button class="btn ${tab==='one'?'btn-primary':''}" onclick="set184T('one')">Tab 1: One Object per Sensor</button>
+              <button class="btn ${tab==='mix'?'btn-primary':''}" onclick="set184T('mix')">Tab 2: Mixed Fleet (FlaggedTempSensor)</button>
+              <button class="btn ${tab==='dc'?'btn-primary':''}" onclick="set184T('dc')">Tab 3: Readings as Dataclasses</button>
+            </div>
+            ${tab === 'one' ? `
+              <div class="inner-box"><canvas id="c184"></canvas></div>
+              <div class="console-box">${fleet.map((f, i) => `Sensor('${f.sid}', k=${f.k}, N=4)   mean calibrated = ${means[i].toFixed(4)} C${i===2?'  ← HOT!':''}`).join('\n')}</div>
+            ` : tab === 'mix' ? `
+              <div class="console-box">sensor    type                  mean_C    note
+ENV-3A    LinearTempSensor      ${means[0].toFixed(4)}
+ENV-3B    LinearTempSensor      ${means[1].toFixed(4)}
+ENV-3C    FlaggedTempSensor     nan       in-spec only: 0/4 readings (all > 23.5 C!)
+ENV-3D    LinearTempSensor      ${means[3].toFixed(4)}</div>
+            ` : `
+              <div class="console-box">built 16 Reading objects
+hottest: ENV-3C at north, ${(23.55 * 1.04).toFixed(4)} C
+north mean: ${((means[0] + means[2]) / 2).toFixed(4)} C (8 readings)
+asdict(readings[0]) = {'sensor_id': 'ENV-3A', 'location': 'north', 'raw_c': 22.25, 'calibration_factor': 1.02}</div>
+            `}
+          </div>`;
+
+        window.set184T = t => { tab = t; draw(); };
+        if (tab === 'one') {
+          const canvas = document.getElementById('c184');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 200);
+            ctx.clearRect(0, 0, w, h);
+            const padL = 48, padR = 20, padT = 20, padB = 30;
+            const toY = v => padT + (h - padT - padB) - ((v - 22.0) / 3.0) * (h - padT - padB);
+            // Spec band 22.5 - 23.5
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+            ctx.fillRect(padL, toY(23.5), w - padL - padR, toY(22.5) - toY(23.5));
+            ctx.strokeStyle = '#10b981'; ctx.setLineDash([5, 4]);
+            [22.5, 23.5].forEach(v => { ctx.beginPath(); ctx.moveTo(padL, toY(v)); ctx.lineTo(w - padR, toY(v)); ctx.stroke(); });
+            ctx.setLineDash([]);
+            fleet.forEach((f, i) => {
+              const cx = padL + ((i + 0.5) / 4) * (w - padL - padR);
+              const y = toY(means[i]);
+              ctx.fillStyle = i === 2 ? '#f43f5e' : '#38bdf8';
+              ctx.fillRect(cx - 24, y, 48, h - padB - y);
+              ctx.fillStyle = '#fff'; ctx.font = '700 11px monospace'; ctx.textAlign = 'center';
+              ctx.fillText(means[i].toFixed(2) + '°', cx, y - 6);
+              ctx.fillStyle = '#94a3b8'; ctx.fillText(f.sid, cx, h - 10);
+            });
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 19-1: ODE INTRO (SLOPE FIELD & SOLVE_IVP)
+    // =========================================================================
+    function mount19_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'ode';
+      let model = 'cooling'; // decay | cooling
+      let kVal = 0.15, y0Val = 90, dense = true;
+      let pitfall = '';
+
+      function draw() {
+        clearLoops();
+        const tMax = model === 'decay' ? 10 : 40;
+        const T_env = 20.0;
+        const f = model === 'decay' ? (t, y) => [-kVal * y[0]] : (t, y) => [-kVal * (y[0] - T_env)];
+        const exact = t => model === 'decay' ? y0Val * Math.exp(-kVal * t) : T_env + (y0Val - T_env) * Math.exp(-kVal * t);
+        const sol = NumEngine.solveIVP(f, [0, tMax], [y0Val], { dt: dense ? tMax / 200 : tMax / 5 });
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='ode'?'btn-primary':''}" id="t191o">1. Slope Field &amp; solve_ivp</button>
+                <button class="btn ${tab==='acc'?'btn-primary':''}" id="t191a">2. Accuracy &amp; Pitfalls</button>
+              </div>
+              ${tab === 'ode' ? `
+                <div class="flex-between">
+                  <div class="flex-row">
+                    <button class="btn ${model==='decay'?'btn-cyan':''}" id="mDec">Exponential Decay</button>
+                    <button class="btn ${model==='cooling'?'btn-emerald':''}" id="mCool">Newton's Cooling</button>
+                  </div>
+                  <label class="badge ${dense?'badge-cyan':'badge-amber'}" style="cursor:pointer"><input type="checkbox" id="chkDense" ${dense?'checked':''}/> Dense t_eval (200 pts)</label>
+                </div>
+                <div class="inner-box"><canvas id="c191"></canvas></div>
+                <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div><div class="flex-between"><span>Rate k</span><strong>${kVal.toFixed(2)}</strong></div><input id="slK19" type="range" min="0.05" max="0.8" step="0.05" value="${kVal}" /></div>
+                  <div><div class="flex-between"><span>Initial y0</span><strong>${y0Val}</strong></div><input id="slY0" type="range" min="40" max="120" step="5" value="${y0Val}" /></div>
+                </div>
+              ` : `
+                <div class="grid-3" style="font-family:var(--mono);font-size:12px;text-align:center">
+                  <div class="inner-box"><div style="color:var(--amber)">Default (rtol=1e-3)</div><strong>0.675390</strong></div>
+                  <div class="inner-box" style="border-color:var(--emerald)"><div style="color:var(--emerald)">Tight (rtol=1e-9)</div><strong>0.673795</strong></div>
+                  <div class="inner-box"><div style="color:var(--cyan)">Exact 100·e⁻⁵</div><strong>0.673795</strong></div>
+                </div>
+                <div class="flex-row">
+                  <button class="btn btn-rose btn-mono" onclick="setPit('y0')">Pitfall: y0=100.0 (bare float)</button>
+                  <button class="btn btn-rose btn-mono" onclick="setPit('swap')">Pitfall: def f(y, t)</button>
+                  <button class="btn btn-amber btn-mono" onclick="setPit('shape')">sol.y vs sol.y[0]</button>
+                </div>
+                ${pitfall ? `<div class="console-box shake" style="color:var(--rose)">${
+                  pitfall==='y0' ? 'ValueError: y0 must be 1-dimensional (pass [100.0], not 100.0!)' :
+                  pitfall==='swap' ? 'Silent nonsense! solve_ivp ALWAYS passes (t, y) — time first, state second.' :
+                  'sol.y.shape is (1, N) (2-D!). Use sol.y[0] for the 1-D array of values.'
+                }</div>` : ''}
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(model==='decay' ? [
+                `def decay(t, y): return -${kVal.toFixed(2)} * y`,
+                `t_pts = np.linspace(0, 10, ${dense?200:6})`,
+                `sol = integrate.solve_ivp(decay, [0, 10], [${y0Val}.0], t_eval=t_pts)`,
+                'plt.plot(sol.t, sol.y[0])'
+              ] : [
+                `def cooling(t, T): return -${kVal.toFixed(2)} * (T - 20.0)`,
+                `t_pts = np.linspace(0, 40, ${dense?200:6})`,
+                `sol = integrate.solve_ivp(cooling, [0, 40], [${y0Val}.0], t_eval=t_pts)`,
+                'plt.plot(sol.t, sol.y[0])'
+              ], 3)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t191o').onclick = () => { tab = 'ode'; draw(); };
+        document.getElementById('t191a').onclick = () => { tab = 'acc'; draw(); };
+        window.setPit = p => { pitfall = p; draw(); };
+        if (tab === 'ode') {
+          document.getElementById('mDec').onclick = () => { model = 'decay'; kVal = 0.5; y0Val = 100; draw(); };
+          document.getElementById('mCool').onclick = () => { model = 'cooling'; kVal = 0.15; y0Val = 90; draw(); };
+          document.getElementById('chkDense').onchange = e => { dense = e.target.checked; draw(); };
+          document.getElementById('slK19').oninput = e => { kVal = +e.target.value; draw(); };
+          document.getElementById('slY0').oninput = e => { y0Val = +e.target.value; draw(); };
+
+          const canvas = document.getElementById('c191');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 210);
+            ctx.clearRect(0, 0, w, h);
+            const pad = 34, toX = t => pad + (t / tMax) * (w - pad * 2), toY = y => h - 22 - (y / 125) * (h - 34);
+            // Slope field
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)'; ctx.lineWidth = 1;
+            for (let i = 0; i <= 10; i++) {
+              for (let j = 1; j <= 6; j++) {
+                const t = (i / 10) * tMax, y = j * 20;
+                const dy = f(t, [y])[0];
+                const ang = Math.atan2(-dy * (h / 125), (w / tMax));
+                const px = toX(t), py = toY(y);
+                ctx.beginPath(); ctx.moveTo(px - 6 * Math.cos(ang), py - 6 * Math.sin(ang)); ctx.lineTo(px + 6 * Math.cos(ang), py + 6 * Math.sin(ang)); ctx.stroke();
+              }
+            }
+            if (model === 'cooling') {
+              ctx.strokeStyle = '#64748b'; ctx.setLineDash([5, 4]);
+              ctx.beginPath(); ctx.moveTo(pad, toY(20)); ctx.lineTo(w - pad, toY(20)); ctx.stroke(); ctx.setLineDash([]);
+            }
+            // Exact curve
+            ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            for (let i = 0; i <= 100; i++) { const t = (i / 100) * tMax; i===0?ctx.moveTo(toX(t),toY(exact(t))):ctx.lineTo(toX(t),toY(exact(t))); }
+            ctx.stroke(); ctx.setLineDash([]);
+            // Numerical solution
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            sol.t.forEach((t, i) => i===0?ctx.moveTo(toX(t),toY(sol.y[i][0])):ctx.lineTo(toX(t),toY(sol.y[i][0])));
+            ctx.stroke();
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 19-2: ODE SYSTEMS & EVENTS
+    // =========================================================================
+    function mount19_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'osc'; // rxn | osc | ev
+      let k1 = 0.30, k2 = 0.10;
+      let mVal = 1.0, cVal = 0.3, kSp = 2.0;
+      let evTerm = true, evDir = -1;
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='rxn'?'btn-primary':''}" onclick="set192T('rxn')">1. Series Reaction (A→B→C)</button>
+                <button class="btn ${tab==='osc'?'btn-primary':''}" onclick="set192T('osc')">2. Damped Oscillator [x, v]</button>
+                <button class="btn ${tab==='ev'?'btn-primary':''}" onclick="set192T('ev')">3. Event Detection (hit_ground)</button>
+              </div>
+              <div class="inner-box"><canvas id="c192"></canvas></div>
+              ${tab === 'rxn' ? `
+                <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div><div class="flex-between"><span>k1 (A→B)</span><strong>${k1.toFixed(2)}</strong></div><input id="slK1" type="range" min="0.05" max="0.8" step="0.05" value="${k1}" /></div>
+                  <div><div class="flex-between"><span>k2 (B→C)</span><strong>${k2.toFixed(2)}</strong></div><input id="slK2" type="range" min="0.05" max="0.8" step="0.05" value="${k2}" /></div>
+                </div>
+                <div style="font-family:var(--mono);font-size:12px;color:var(--emerald)">Mass Conservation Check: cA + cB + cC = <strong>1.0000</strong> at all t ✓</div>
+              ` : tab === 'osc' ? `
+                <div class="grid-3 inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div><div class="flex-between"><span>mass m</span><strong>${mVal.toFixed(1)}</strong></div><input id="slM" type="range" min="0.5" max="3.0" step="0.1" value="${mVal}" /></div>
+                  <div><div class="flex-between"><span>damping c</span><strong>${cVal.toFixed(2)}</strong></div><input id="slC" type="range" min="0.0" max="1.5" step="0.05" value="${cVal}" /></div>
+                  <div><div class="flex-between"><span>stiffness k</span><strong>${kSp.toFixed(1)}</strong></div><input id="slKs" type="range" min="0.5" max="6.0" step="0.5" value="${kSp}" /></div>
+                </div>
+              ` : `
+                <div class="flex-between inner-box" style="font-family:var(--mono);font-size:12px">
+                  <label class="badge ${evTerm?'badge-emerald':'badge-rose'}" style="cursor:pointer"><input type="checkbox" id="chkTerm" ${evTerm?'checked':''}/> hit_ground.terminal = ${evTerm?'True':'False'}</label>
+                  <button class="btn btn-mono" id="bDir">direction = ${evDir}</button>
+                </div>
+                <div class="console-box" id="evOut"></div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='rxn' ? [
+                'def reaction(t, y):',
+                '    cA, cB, cC = y',
+                `    return [-${k1}*cA, ${k1}*cA - ${k2}*cB, ${k2}*cB]`
+              ] : tab==='osc' ? [
+                '# State-vector trick: m x\'\' + c x\' + k x = 0',
+                'def oscillator(t, y):',
+                '    x, v = y',
+                `    return [v, (-${cVal}*v - ${kSp}*x) / ${mVal}]`
+              ] : [
+                'def hit_ground(t, y): return y[1]',
+                `hit_ground.terminal = ${evTerm?'True':'False'}`,
+                `hit_ground.direction = ${evDir}`,
+                'sol = solve_ivp(projectile, [0, 8], y0, events=hit_ground)'
+              ], 3)}</div>
+            </div>
+          </div>`;
+
+        window.set192T = t => { tab = t; draw(); };
+        const canvas = document.getElementById('c192');
+
+        if (tab === 'rxn') {
+          document.getElementById('slK1').oninput = e => { k1 = +e.target.value; draw(); };
+          document.getElementById('slK2').oninput = e => { k2 = +e.target.value; draw(); };
+          const sol = NumEngine.solveIVP((t, [a, b, c]) => [-k1 * a, k1 * a - k2 * b, k2 * b], [0, 30], [1, 0, 0], { dt: 0.1 });
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 210);
+            ctx.clearRect(0, 0, w, h);
+            const pad = 32, toX = t => pad + (t / 30) * (w - pad * 2), toY = v => h - 22 - v * (h - 38);
+            [['#38bdf8', 0], ['#f59e0b', 1], ['#10b981', 2]].forEach(([col, idx]) => {
+              ctx.strokeStyle = col; ctx.lineWidth = 2.5; ctx.beginPath();
+              sol.t.forEach((t, i) => i===0?ctx.moveTo(toX(t),toY(sol.y[i][idx])):ctx.lineTo(toX(t),toY(sol.y[i][idx])));
+              ctx.stroke();
+            });
+          });
+        } else if (tab === 'osc') {
+          document.getElementById('slM').oninput = e => { mVal = +e.target.value; draw(); };
+          document.getElementById('slC').oninput = e => { cVal = +e.target.value; draw(); };
+          document.getElementById('slKs').oninput = e => { kSp = +e.target.value; draw(); };
+          const sol = NumEngine.solveIVP((t, [x, v]) => [v, (-cVal * v - kSp * x) / mVal], [0, 20], [1.0, 0.0], { dt: 0.05 });
+          startRAF((ts) => {
+            const { ctx, w, h } = setupCanvas(canvas, 220);
+            ctx.clearRect(0, 0, w, h);
+            const idx = Math.floor((ts / 35) % sol.t.length);
+            const curX = sol.y[idx][0];
+            // Top: physical spring-mass
+            const midX = w / 2, bx = midX + curX * (w * 0.25);
+            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(20, 34);
+            for (let k = 1; k <= 12; k++) ctx.lineTo(20 + (k / 12) * (bx - 36), 34 + (k % 2 ? -9 : 9));
+            ctx.stroke();
+            ctx.fillStyle = '#38bdf8'; ctx.fillRect(bx - 16, 18, 32, 32);
+            // Bottom: x(t) and v(t)
+            const toX = t => 30 + (t / 20) * (w - 50), toY = v => 140 - v * 36;
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.beginPath();
+            sol.t.forEach((t, i) => i===0?ctx.moveTo(toX(t),toY(sol.y[i][0])):ctx.lineTo(toX(t),toY(sol.y[i][0])));
+            ctx.stroke();
+            ctx.strokeStyle = '#f59e0b'; ctx.setLineDash([4, 3]); ctx.beginPath();
+            sol.t.forEach((t, i) => i===0?ctx.moveTo(toX(t),toY(sol.y[i][1])):ctx.lineTo(toX(t),toY(sol.y[i][1])));
+            ctx.stroke(); ctx.setLineDash([]);
+            ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(toX(sol.t[idx]), toY(curX), 4.5, 0, Math.PI * 2); ctx.fill();
+          });
+        } else {
+          document.getElementById('chkTerm').onchange = e => { evTerm = e.target.checked; draw(); };
+          document.getElementById('bDir').onclick = () => { evDir = evDir === -1 ? 0 : -1; draw(); };
+          const g = 9.81, kd = 0.01, v0 = 40, ang = Math.PI / 4;
+          const proj = (t, [x, z, vx, vz]) => { const sp = Math.hypot(vx, vz); return [vx, vz, -kd * sp * vx, -g - kd * sp * vz]; };
+          const sol = NumEngine.solveIVP(proj, [0, 7.5], [0, 0, v0 * Math.cos(ang), v0 * Math.sin(ang)], {
+            dt: 0.02, event: (t, y) => y[1], terminal: evTerm, direction: evDir
+          });
+          document.getElementById('evOut').textContent = sol.tEvents.length
+            ? `Event fired at t = ${sol.tEvents[0].toFixed(3)} s, range x = ${sol.yEvents[0][0].toFixed(2)} m`
+            : 'No landing event recorded.';
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 200);
+            ctx.clearRect(0, 0, w, h);
+            const pad = 32, toX = x => pad + (x / 110) * (w - pad * 2), toY = z => h - 56 - (z / 40) * (h - 76);
+            ctx.strokeStyle = '#64748b'; ctx.beginPath(); ctx.moveTo(pad, toY(0)); ctx.lineTo(w - pad, toY(0)); ctx.stroke();
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.beginPath();
+            sol.y.forEach((s, i) => i===0?ctx.moveTo(toX(s[0]),toY(s[1])):ctx.lineTo(toX(s[0]),toY(s[1])));
+            ctx.stroke();
+            if (sol.yEvents.length) {
+              ctx.fillStyle = '#10b981'; ctx.beginPath(); ctx.arc(toX(sol.yEvents[0][0]), toY(0), 6, 0, Math.PI * 2); ctx.fill();
+            }
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 19-3: PDE INTRO (FINITE DIFFERENCES & 1-D HEAT EQUATION)
+    // =========================================================================
+    function mount19_3() {
+      const ws = document.getElementById('ws');
+      let tab = 'heat'; // stencil | heat
+      let Nst = 11, selNode = 5;
+      let dt = 0.4, Nh = 11, inPlaceBug = false, step = 0, playing = true;
+      let u = [], snaps = {};
+
+      function resetHeat() {
+        u = Array(Nh).fill(100); u[0] = 0; u[Nh - 1] = 0;
+        step = 0; snaps = { 0: [...u] };
+      }
+      resetHeat();
+
+      function draw() {
+        clearLoops();
+        const dxSt = 1.0 / (Nst - 1);
+        const xSt = Array.from({ length: Nst }, (_, i) => i * dxSt);
+        const uSt = xSt.map(x => Math.sin(Math.PI * x));
+        const fdVal = (uSt[selNode + 1] - 2 * uSt[selNode] + uSt[selNode - 1]) / (dxSt * dxSt);
+        const exVal = -Math.PI * Math.PI * uSt[selNode];
+
+        const dxH = 1.0 / (Nh - 1);
+        const r = 0.01 * dt / (dxH * dxH);
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='stencil'?'btn-primary':''}" id="t193s">1. 3-Slice Stencil Explorer</button>
+                <button class="btn ${tab==='heat'?'btn-primary':''}" id="t193h">2. 1-D Heat Diffusion &amp; Stability</button>
+              </div>
+              ${tab === 'stencil' ? `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-between" style="margin-bottom:8px"><span>Grid points N (click an interior node)</span><strong>N = ${Nst} (dx=${dxSt.toFixed(3)})</strong></div>
+                  <input id="slNst" type="range" min="7" max="17" step="2" value="${Nst}" />
+                  <div class="flex-row" style="justify-content:center;margin-top:12px">
+                    ${uSt.map((v, i) => `<button ${i===0||i===Nst-1?'disabled':''} onclick="pickNode(${i})" class="btn btn-mono ${i===selNode?'btn-primary':(i===selNode-1||i===selNode+1?'btn-amber':'')}" style="padding:5px 8px">${i}</button>`).join('')}
+                  </div>
+                </div>
+                <div class="console-box">Node i=${selNode} (x=${xSt[selNode].toFixed(2)}): finite diff = ${fdVal.toFixed(3)}   |   exact = ${exVal.toFixed(3)}</div>
+              ` : `
+                <div class="flex-between">
+                  <div class="flex-row">
+                    <button class="btn btn-primary" id="bPlayH">${playing?'Pause':'Play'}</button>
+                    <button class="btn" id="bRstH">Reset</button>
+                    <button class="btn btn-rose btn-mono" id="bExplode">Trigger r=0.60 Explosion!</button>
+                  </div>
+                  <label class="badge ${inPlaceBug?'badge-rose':''}" style="cursor:pointer"><input type="checkbox" id="chkInP" ${inPlaceBug?'checked':''}/> Bug: In-place (no .copy())</label>
+                </div>
+                <div class="inner-box"><canvas id="c193"></canvas></div>
+                <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div><div class="flex-between"><span>Time step dt</span><strong>${dt.toFixed(2)} s</strong></div><input id="slDt" type="range" min="0.1" max="0.7" step="0.05" value="${dt}" /></div>
+                  <div><div class="flex-between"><span>Stability r = α·dt/dx²</span><strong style="color:${r>0.5?'var(--rose)':'var(--emerald)'}">${r.toFixed(2)} ${r>0.5?'(UNSTABLE!)':'(Stable ✓)'}</strong></div></div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='stencil' ? [
+                `x = np.linspace(0, 1.0, ${Nst}); dx = x[1] - x[0]`,
+                'u = np.sin(np.pi * x)',
+                'd2u = (u[2:] - 2*u[1:-1] + u[:-2]) / dx**2'
+              ] : [
+                `r = 0.01 * ${dt.toFixed(2)} / dx**2   # r = ${r.toFixed(2)} (must be <= 0.5)`,
+                inPlaceBug ? '# BUG: updating u in place!' : 'u_new = u.copy()',
+                'u_new[1:-1] = u[1:-1] + r * (u[2:] - 2*u[1:-1] + u[:-2])',
+                'u = u_new'
+              ], tab==='heat'?1:3, (r>0.5||inPlaceBug) ? 1 : -1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t193s').onclick = () => { tab = 'stencil'; draw(); };
+        document.getElementById('t193h').onclick = () => { tab = 'heat'; draw(); };
+        if (tab === 'stencil') {
+          document.getElementById('slNst').oninput = e => { Nst = +e.target.value; selNode = Math.min(selNode, Nst - 2); draw(); };
+          window.pickNode = i => { selNode = i; draw(); };
+        } else {
+          document.getElementById('bPlayH').onclick = () => { playing = !playing; draw(); };
+          document.getElementById('bRstH').onclick = () => { resetHeat(); draw(); };
+          document.getElementById('bExplode').onclick = () => { dt = 0.6; Nh = 11; resetHeat(); playing = true; draw(); };
+          document.getElementById('chkInP').onchange = e => { inPlaceBug = e.target.checked; resetHeat(); draw(); };
+          document.getElementById('slDt').oninput = e => { dt = +e.target.value; resetHeat(); draw(); };
+
+          const canvas = document.getElementById('c193');
+          startRAF(() => {
+            if (playing && step < 150) {
+              u = NumEngine.heatStep(u, r, inPlaceBug);
+              step++;
+              if (step === 25 || step === 75 || step === 150) snaps[step] = [...u];
+            }
+            const { ctx, w, h } = setupCanvas(canvas, 225);
+            ctx.clearRect(0, 0, w, h);
+            const pad = 34, pw = w - pad * 2;
+            // Top glowing thermal rod
+            const segW = pw / Nh;
+            u.forEach((val, i) => {
+              ctx.fillStyle = NumEngine.tempToColor(val);
+              ctx.fillRect(pad + i * segW, 14, segW + 1, 22);
+            });
+            ctx.strokeStyle = '#475569'; ctx.strokeRect(pad, 14, pw, 22);
+            ctx.fillStyle = '#e2e8f0'; ctx.font = '11px monospace'; ctx.textAlign = 'center';
+            ctx.fillText(`step ${step} (t=${(step*dt).toFixed(1)}s) · center=${u[Math.floor(Nh/2)].toFixed(1)}°C`, w / 2, 52);
+
+            // Profile curve
+            const toX = i => pad + (i / (Nh - 1)) * pw;
+            const toY = v => h - 22 - (Math.max(-20, Math.min(120, v)) / 120) * (h - 82);
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.beginPath();
+            u.forEach((v, i) => i===0?ctx.moveTo(toX(i),toY(v)):ctx.lineTo(toX(i),toY(v)));
+            ctx.stroke();
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 19-4: LECTURE 19 CAPSTONE (3-TAB WORKBENCH)
+    // =========================================================================
+    function mount19_4() {
+      const ws = document.getElementById('ws');
+      let tab = 'tank'; // tank | proj | rod
+      let guardOn = true;
+      let angDeg = 45, kd = 0.01;
+      let rodU = Array(21).fill(0); rodU[0] = 100; let rodStep = 0;
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="card stack" style="gap:16px">
+            <div class="flex-row">
+              <button class="btn ${tab==='tank'?'btn-primary':''}" onclick="set194T('tank')">Tab 1: Draining Tank (Torricelli)</button>
+              <button class="btn ${tab==='proj'?'btn-primary':''}" onclick="set194T('proj')">Tab 2: Projectile Drag vs Vacuum</button>
+              <button class="btn ${tab==='rod'?'btn-primary':''}" onclick="set194T('rod')">Tab 3: Heated Rod Steady State</button>
+            </div>
+            <div class="inner-box"><canvas id="c194"></canvas></div>
+            ${tab === 'tank' ? `
+              <div class="flex-between inner-box" style="font-family:var(--mono);font-size:12px">
+                <span>dh/dt = -0.8 * sqrt(max(h, 0)) · Empty at t = 25 s</span>
+                <label class="badge ${guardOn?'badge-emerald':'badge-rose'}" style="cursor:pointer"><input type="checkbox" id="chkGuard" ${guardOn?'checked':''}/> np.maximum(h, 0) Guard</label>
+              </div>
+            ` : tab === 'proj' ? `
+              <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:12px">
+                <div><div class="flex-between"><span>Launch Angle</span><strong>${angDeg}°</strong></div><input id="slAng" type="range" min="15" max="75" value="${angDeg}" /></div>
+                <div><div class="flex-between"><span>Drag kd (1/m)</span><strong>${kd.toFixed(3)}</strong></div><input id="slKd" type="range" min="0.002" max="0.03" step="0.002" value="${kd}" /></div>
+              </div>
+            ` : `
+              <div class="flex-between inner-box" style="font-family:var(--mono);font-size:12px">
+                <span>Left heater = 100°C, Right ice bath = 0°C · Analytic steady-state midpoint = 50.000°C</span>
+                <button class="btn btn-primary" id="bRstRod">Restart Heating</button>
+              </div>
+            `}
+          </div>`;
+
+        window.set194T = t => { tab = t; if (t === 'rod') { rodU = Array(21).fill(0); rodU[0] = 100; rodStep = 0; } draw(); };
+        const canvas = document.getElementById('c194');
+
+        if (tab === 'tank') {
+          document.getElementById('chkGuard').onchange = e => { guardOn = e.target.checked; draw(); };
+          const sol = NumEngine.solveIVP((t, [h]) => [-0.8 * Math.sqrt(guardOn ? Math.max(h, 0) : h)], [0, 30], [100], { dt: 0.1 });
+          startRAF((ts) => {
+            const { ctx, w, h } = setupCanvas(canvas, 220);
+            ctx.clearRect(0, 0, w, h);
+            const idx = Math.floor((ts / 30) % sol.t.length);
+            const curH = sol.y[idx][0];
+            // Tank on left
+            ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2; ctx.strokeRect(26, 26, 70, 160);
+            if (!isNaN(curH)) {
+              const fh = Math.max(0, (curH / 100) * 156);
+              ctx.fillStyle = 'rgba(56, 189, 248, 0.55)'; ctx.fillRect(28, 184 - fh, 66, fh);
+            } else {
+              ctx.fillStyle = '#f43f5e'; ctx.font = '700 12px monospace'; ctx.fillText('NaN!', 46, 110);
+            }
+            // Curve on right
+            const toX = t => 130 + (t / 30) * (w - 154), toY = v => 186 - (v / 100) * 160;
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.beginPath();
+            sol.t.forEach((t, i) => { const v = sol.y[i][0]; if (!isNaN(v)) i===0?ctx.moveTo(toX(t),toY(v)):ctx.lineTo(toX(t),toY(v)); });
+            ctx.stroke();
+          });
+        } else if (tab === 'proj') {
+          document.getElementById('slAng').oninput = e => { angDeg = +e.target.value; draw(); };
+          document.getElementById('slKd').oninput = e => { kd = +e.target.value; draw(); };
+          const g = 9.81, v0 = 40, rad = angDeg * Math.PI / 180;
+          const sol = NumEngine.solveIVP((t, [x, z, vx, vz]) => { const sp = Math.hypot(vx, vz); return [vx, vz, -kd*sp*vx, -g - kd*sp*vz]; }, [0, 12], [0, 0, v0*Math.cos(rad), v0*Math.sin(rad)], { dt: 0.02, event: (t, y) => y[1], terminal: true, direction: -1 });
+          const vacRange = (v0 * v0 * Math.sin(2 * rad)) / g;
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 220);
+            ctx.clearRect(0, 0, w, h);
+            const pad = 32, toX = x => pad + (x / 180) * (w - pad * 2), toY = z => h - 26 - (z / 80) * (h - 46);
+            // Vacuum parabola
+            ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([5, 4]); ctx.lineWidth = 2; ctx.beginPath();
+            for (let i = 0; i <= 80; i++) {
+              const x = (i / 80) * vacRange;
+              const z = x * Math.tan(rad) - (g * x * x) / (2 * v0 * v0 * Math.cos(rad) * Math.cos(rad));
+              i===0?ctx.moveTo(toX(x),toY(z)):ctx.lineTo(toX(x),toY(z));
+            }
+            ctx.stroke(); ctx.setLineDash([]);
+            // Drag curve
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.beginPath();
+            sol.y.forEach((s, i) => i===0?ctx.moveTo(toX(s[0]),toY(s[1])):ctx.lineTo(toX(s[0]),toY(s[1])));
+            ctx.stroke();
+            const dragR = sol.yEvents.length ? sol.yEvents[0][0] : 0;
+            ctx.fillStyle = '#e2e8f0'; ctx.font = '700 11px monospace'; ctx.textAlign = 'right';
+            ctx.fillText(`Drag range: ${dragR.toFixed(2)} m  |  Vacuum: ${vacRange.toFixed(2)} m`, w - 20, 20);
+          });
+        } else {
+          document.getElementById('bRstRod').onclick = () => { rodU = Array(21).fill(0); rodU[0] = 100; rodStep = 0; };
+          startRAF(() => {
+            for (let k = 0; k < 6 && rodStep < 4000; k++) { rodU = NumEngine.heatStep(rodU, 0.4, false); rodStep++; }
+            const { ctx, w, h } = setupCanvas(canvas, 220);
+            ctx.clearRect(0, 0, w, h);
+            const pad = 34, pw = w - pad * 2, segW = pw / 21;
+            rodU.forEach((v, i) => { ctx.fillStyle = NumEngine.tempToColor(v); ctx.fillRect(pad + i * segW, 14, segW + 1, 20); });
+            const toX = i => pad + (i / 20) * pw, toY = v => h - 22 - (v / 105) * (h - 70);
+            // Analytic straight line
+            ctx.strokeStyle = '#10b981'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.5;
+            ctx.beginPath(); ctx.moveTo(toX(0), toY(100)); ctx.lineTo(toX(20), toY(0)); ctx.stroke(); ctx.setLineDash([]);
+            // Current profile
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5; ctx.beginPath();
+            rodU.forEach((v, i) => i===0?ctx.moveTo(toX(i),toY(v)):ctx.lineTo(toX(i),toY(v)));
+            ctx.stroke();
+            ctx.fillStyle = '#e2e8f0'; ctx.font = '11px monospace'; ctx.textAlign = 'center';
+            ctx.fillText(`step ${rodStep} (t=${(rodStep*0.1).toFixed(1)}s) · midpoint = ${rodU[10].toFixed(3)} °C`, w / 2, 50);
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 5. INIT
+    // =========================================================================
+    window.addEventListener('load', () => {
+      renderSidebar();
+      updateProgress();
+      selectMod('18-1');
+    });
+  </script>
+
+<!-- Back to Course Hub button -->
+<style>
+  .hub-back-btn {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 9999;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 8px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transition: background 0.15s, transform 0.15s;
+  }
+  .hub-back-btn:hover {
+    background: rgba(30, 41, 59, 0.98);
+    color: #7dd3fc;
+    transform: translateY(-1px);
+  }
+</style>
+<a href="index.html" class="hub-back-btn" title="Return to Engineering 10 Course Hub">← Course Hub</a>
+
+</body>
+</html>

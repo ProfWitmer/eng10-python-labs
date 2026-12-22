@@ -1,0 +1,1859 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering 10: Python Animated Lab — Lectures 16–17 (lambda &amp; SciPy)</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1e293b;
+      --border: #1e293b;
+      --border-hi: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --violet: #a78bfa;
+      --crimson: #f43f5e;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+      background-size: 32px 32px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 4px; }
+
+    /* Shell */
+    .app-shell { display: flex; min-height: 100vh; }
+    .sidebar-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.65); z-index: 45;
+    }
+    .sidebar {
+      width: 292px; flex-shrink: 0;
+      background: rgba(17, 24, 39, 0.98);
+      border-right: 1px solid var(--border-hi);
+      display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh;
+      z-index: 50; transition: transform 0.2s ease;
+    }
+    .sidebar.collapsed { display: none; }
+    .sidebar-head { padding: 18px 18px 14px; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #a78bfa);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-weight: 800; color: #0b1120; font-size: 14px;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
+    }
+    .brand h1 { font-size: 14px; font-weight: 800; color: #fff; }
+    .brand p { font-size: 11px; color: var(--cyan); font-family: var(--mono); }
+    .prog-wrap { margin-top: 12px; }
+    .prog-row { display: flex; justify-content: space-between; font-size: 11px; font-family: var(--mono); margin-bottom: 5px; }
+    .prog-track { height: 7px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--emerald)); transition: width 0.4s ease; }
+
+    .sidebar-nav { flex: 1; overflow-y: auto; padding: 12px; }
+    .nav-group { margin-bottom: 14px; }
+    .nav-group-title {
+      font-size: 10px; font-family: var(--mono); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim);
+      padding: 0 8px 6px;
+    }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent;
+      border: 1px solid transparent; border-radius: 10px;
+      padding: 9px 10px; margin-bottom: 4px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      color: var(--text); transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: rgba(30, 41, 59, 0.75); }
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+    .nav-btn .t { font-size: 12px; font-weight: 600; }
+    .nav-btn .f { font-size: 10px; font-family: var(--mono); color: var(--dim); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-hi); flex-shrink: 0; }
+    .dot.active { background: var(--cyan); }
+    .check-badge {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(16, 185, 129, 0.22); color: var(--emerald);
+      font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    /* Main Column & Top Bar */
+    .main-col { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+    .top-bar {
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 17, 32, 0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border-hi);
+      padding: 10px 20px;
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    }
+    .main-stage { flex: 1; padding: 22px; max-width: 1380px; margin: 0 auto; width: 100%; }
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--panel); border: 1px solid var(--border-hi);
+      border-radius: 16px; padding: 18px 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.32);
+    }
+    .inner-box {
+      background: var(--bg); border: 1px solid var(--border-hi);
+      border-radius: 12px; padding: 14px;
+    }
+    .split-grid { display: grid; grid-template-columns: 7fr 5fr; gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .flex-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .flex-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+    /* Typography & Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 99px; font-size: 11px; font-family: var(--mono); font-weight: 600;
+      border: 1px solid var(--border-hi); background: rgba(30, 41, 59, 0.85); color: var(--text);
+    }
+    .badge-cyan { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.42); color: var(--cyan); }
+    .badge-amber { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.42); color: var(--amber); }
+    .badge-emerald { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.42); color: var(--emerald); }
+    .badge-crimson { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.42); color: var(--crimson); }
+    .badge-violet { background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.42); color: var(--violet); }
+
+    h2.mod-title { font-size: 21px; font-weight: 800; color: #fff; margin: 6px 0 8px; }
+    .sec-label { font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--cyan); font-weight: 700; margin-bottom: 10px; }
+
+    /* Buttons & Inputs */
+    .btn {
+      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border-hi); background: var(--card); color: var(--text);
+      cursor: pointer; transition: all 0.15s ease; font-family: var(--sans);
+    }
+    .btn:hover { background: #283548; }
+    .btn:disabled { opacity: 0.4; cursor: not-allowed; }
+    .btn-mono { font-family: var(--mono); }
+    .btn-primary { background: var(--cyan); color: #082f49; border-color: var(--cyan); font-weight: 700; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-amber { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
+    .btn-emerald { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+    .btn-crimson { background: rgba(244, 63, 94, 0.18); color: #fda4af; border-color: rgba(244, 63, 94, 0.45); }
+    .btn-violet { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.45); }
+
+    input[type="text"], input[type="number"], select {
+      background: var(--bg); border: 1px solid var(--border-hi); color: #fff;
+      border-radius: 8px; padding: 7px 10px; font-family: var(--mono); font-size: 13px;
+      outline: none; width: 100%;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--cyan); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+
+    /* Code & Console Panels */
+    .code-box {
+      background: var(--bg); border: 1px solid var(--border-hi);
+      border-radius: 12px; padding: 10px 0; overflow-x: auto;
+      font-family: var(--mono); font-size: 12px; line-height: 1.65;
+    }
+    .code-line {
+      display: flex; gap: 12px; padding: 1px 12px;
+      border-left: 3px solid transparent; transition: background 0.18s;
+    }
+    .code-line.active { background: rgba(56, 189, 248, 0.14); border-left-color: var(--cyan); }
+    .code-line.err { background: rgba(244, 63, 94, 0.18); border-left-color: var(--crimson); }
+    .ln { color: #475569; width: 20px; text-align: right; user-select: none; flex-shrink: 0; }
+    .kw { color: #c084fc; font-weight: 600; }
+    .fn { color: #7dd3fc; }
+    .str { color: #6ee7b7; }
+    .num { color: #fde68a; }
+    .cmt { color: #64748b; font-style: italic; }
+
+    .console-box {
+      background: #060a14; border: 1px solid var(--border-hi);
+      border-radius: 12px; padding: 12px 14px;
+      font-family: var(--mono); font-size: 12px; color: #34d399;
+      white-space: pre-wrap; overflow-x: auto; line-height: 1.55;
+    }
+
+    .self-check code {
+      font-family: var(--mono); font-size: 12px; background: rgba(15, 23, 42, 0.85);
+      padding: 1px 5px; border-radius: 4px; color: #7dd3fc;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.38s ease; }
+
+    canvas { display: block; width: 100%; border-radius: 10px; }
+
+    @media (max-width: 1060px) { .split-grid { grid-template-columns: 1fr; } }
+    @media (max-width: 860px) {
+      .sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); display: flex; }
+      .sidebar-backdrop.open { display: block; }
+      .main-stage { padding: 14px; }
+      .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <div id="backdrop" class="sidebar-backdrop"></div>
+
+    <!-- Left Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-head">
+        <div class="brand">
+          <div class="brand-icon">λ/∫</div>
+          <div>
+            <h1>ENG 10 · Spring 2027</h1>
+            <p>Lectures 16–17 · SciPy Lab</p>
+          </div>
+        </div>
+        <div class="prog-wrap">
+          <div class="prog-row">
+            <span style="color:var(--muted)">Lab Mastery</span>
+            <span id="progText" style="color:var(--emerald);font-weight:700">0 / 7 Solved</span>
+          </div>
+          <div class="prog-track"><div id="progFill" class="prog-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+      <nav id="sidebarNav" class="sidebar-nav"></nav>
+      <div style="padding:12px 16px;border-top:1px solid var(--border);font-size:11px;font-family:var(--mono);color:var(--dim);display:flex;justify-content:space-between;">
+        <span>Offline-Ready</span>
+        <span style="color:var(--cyan)">Pure JS Math</span>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="main-col">
+      <header class="top-bar">
+        <div class="flex-row">
+          <button id="menuBtn" class="btn btn-mono" aria-label="Toggle Sidebar">☰</button>
+          <span id="topTopicBadge" class="badge badge-cyan">16-1 · lambda</span>
+        </div>
+        <div class="flex-row">
+          <button id="btnPrev" class="btn btn-mono">← Prev</button>
+          <button id="btnNext" class="btn btn-mono btn-primary">Next →</button>
+        </div>
+      </header>
+      <main class="main-stage">
+        <div id="stage" class="stack"></div>
+      </main>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. PURE JAVASCRIPT NUMERICAL MATH ENGINE (MATCHING SCIPY)
+    // =========================================================================
+    const SciMath = {
+      // Composite Simpson's rule on [a, b] with high N for quad()
+      quad(f, a, b, n = 200) {
+        const sign = a <= b ? 1 : -1;
+        const lo = Math.min(a, b), hi = Math.max(a, b);
+        const h = (hi - lo) / n;
+        let sum = f(lo) + f(hi);
+        for (let i = 1; i < n; i++) sum += (i % 2 === 0 ? 2 : 4) * f(lo + i * h);
+        const val = sign * (sum * h / 3);
+        // Coarse estimate for error bound
+        const h2 = (hi - lo) / (n / 2);
+        let s2 = f(lo) + f(hi);
+        for (let i = 1; i < n / 2; i++) s2 += (i % 2 === 0 ? 2 : 4) * f(lo + i * h2);
+        const val2 = sign * (s2 * h2 / 3);
+        const err = Math.max(1e-15, Math.abs(val - val2) / 15);
+        return [val, err];
+      },
+
+      trapezoid(y, x = null) {
+        let sum = 0;
+        for (let i = 0; i < y.length - 1; i++) {
+          const dx = x ? (x[i + 1] - x[i]) : 1.0;
+          sum += dx * 0.5 * (y[i] + y[i + 1]);
+        }
+        return sum;
+      },
+
+      simpson(y, x = null) {
+        const n = y.length;
+        if (n < 2) return 0;
+        if (n === 2) return this.trapezoid(y, x);
+        const xs = x || y.map((_, i) => i);
+        let sum = 0;
+        const evenPairs = Math.floor((n - 1) / 2);
+        for (let k = 0; k < evenPairs; k++) {
+          const i = 2 * k;
+          const h0 = xs[i + 1] - xs[i], h1 = xs[i + 2] - xs[i + 1];
+          const hsum = h0 + h1;
+          sum += (hsum / 6) * (
+            (2 - h1 / h0) * y[i] +
+            (hsum * hsum / (h0 * h1)) * y[i + 1] +
+            (2 - h0 / h1) * y[i + 2]
+          );
+        }
+        if ((n - 1) % 2 === 1) {
+          sum += 0.5 * (xs[n - 1] - xs[n - 2]) * (y[n - 2] + y[n - 1]);
+        }
+        return sum;
+      },
+
+      // Linear interpolation
+      linearInterp(xp, yp, q, extrapolate = false) {
+        const n = xp.length;
+        if (!extrapolate && (q < xp[0] - 1e-12 || q > xp[n - 1] + 1e-12)) {
+          throw new Error("ValueError: A value in x_new is above/below the interpolation range.");
+        }
+        let i = 0;
+        if (q <= xp[0]) i = 0;
+        else if (q >= xp[n - 1]) i = n - 2;
+        else {
+          while (i < n - 2 && q > xp[i + 1]) i++;
+        }
+        const t = (q - xp[i]) / (xp[i + 1] - xp[i]);
+        return yp[i] + t * (yp[i + 1] - yp[i]);
+      },
+
+      // Not-a-knot cubic spline (matches scipy.interpolate.interp1d(..., kind='cubic'))
+      buildCubicSpline(xp, yp) {
+        const n = xp.length;
+        if (n < 4) throw new Error("ValueError: a cubic needs at least 4 points");
+        const h = [];
+        for (let i = 0; i < n - 1; i++) h.push(xp[i + 1] - xp[i]);
+        // Build linear system A * c = rhs for second derivatives c[0..n-1]
+        const A = Array.from({ length: n }, () => Array(n).fill(0));
+        const rhs = Array(n).fill(0);
+        // Not-a-knot left: h1*c0 - (h0+h1)*c1 + h0*c2 = 0
+        A[0][0] = h[1]; A[0][1] = -(h[0] + h[1]); A[0][2] = h[0]; rhs[0] = 0;
+        for (let i = 1; i < n - 1; i++) {
+          A[i][i - 1] = h[i - 1];
+          A[i][i] = 2 * (h[i - 1] + h[i]);
+          A[i][i + 1] = h[i];
+          rhs[i] = 6 * ((yp[i + 1] - yp[i]) / h[i] - (yp[i] - yp[i - 1]) / h[i - 1]);
+        }
+        // Not-a-knot right
+        A[n - 1][n - 3] = h[n - 2];
+        A[n - 1][n - 2] = -(h[n - 3] + h[n - 2]);
+        A[n - 1][n - 1] = h[n - 3];
+        rhs[n - 1] = 0;
+
+        const c = this.solveN(A, rhs);
+        return (q, extrapolate = false) => {
+          if (!extrapolate && (q < xp[0] - 1e-12 || q > xp[n - 1] + 1e-12)) {
+            throw new Error("ValueError: A value in x_new is above the interpolation range's maximum value.");
+          }
+          let i = 0;
+          if (q <= xp[0]) i = 0;
+          else if (q >= xp[n - 1]) i = n - 2;
+          else { while (i < n - 2 && q > xp[i + 1]) i++; }
+          const dx = q - xp[i];
+          const hi = h[i];
+          const a = yp[i];
+          const b = (yp[i + 1] - yp[i]) / hi - hi * (2 * c[i] + c[i + 1]) / 6;
+          const d = (c[i + 1] - c[i]) / (6 * hi);
+          return a + b * dx + 0.5 * c[i] * dx * dx + d * dx * dx * dx;
+        };
+      },
+
+      // General NxN Gaussian elimination with partial pivoting
+      solveN(A_in, b_in) {
+        const n = b_in.length;
+        const A = A_in.map(r => [...r]);
+        const b = [...b_in];
+        for (let k = 0; k < n; k++) {
+          let maxR = k;
+          for (let i = k + 1; i < n; i++) if (Math.abs(A[i][k]) > Math.abs(A[maxR][k])) maxR = i;
+          [A[k], A[maxR]] = [A[maxR], A[k]];
+          [b[k], b[maxR]] = [b[maxR], b[k]];
+          if (Math.abs(A[k][k]) < 1e-13) throw new Error("LinAlgError: Matrix is singular.");
+          for (let i = k + 1; i < n; i++) {
+            const f = A[i][k] / A[k][k];
+            for (let j = k; j < n; j++) A[i][j] -= f * A[k][j];
+            b[i] -= f * b[k];
+          }
+        }
+        const x = Array(n).fill(0);
+        for (let i = n - 1; i >= 0; i--) {
+          let s = b[i];
+          for (let j = i + 1; j < n; j++) s -= A[i][j] * x[j];
+          x[i] = s / A[i][i];
+        }
+        return x;
+      },
+
+      det3(A) {
+        return A[0][0]*(A[1][1]*A[2][2]-A[1][2]*A[2][1])
+             - A[0][1]*(A[1][0]*A[2][2]-A[1][2]*A[2][0])
+             + A[0][2]*(A[1][0]*A[2][1]-A[1][1]*A[2][0]);
+      },
+
+      matVec(A, x) {
+        return A.map(row => row.reduce((s, v, j) => s + v * x[j], 0));
+      },
+
+      // Bisection/Brent with step history
+      brentq(f, a, b) {
+        let fa = f(a), fb = f(b);
+        if (fa * fb > 0) throw new Error("ValueError: f(a) and f(b) must have different signs");
+        let lo = a, hi = b, flo = fa;
+        const steps = [[lo, hi]];
+        for (let i = 0; i < 60; i++) {
+          const mid = 0.5 * (lo + hi);
+          const fm = f(mid);
+          if (Math.abs(fm) < 1e-12 || (hi - lo) < 1e-12) { steps.push([mid, mid]); return { root: mid, steps }; }
+          if (flo * fm <= 0) { hi = mid; } else { lo = mid; flo = fm; }
+          if (i < 12) steps.push([lo, hi]);
+        }
+        return { root: 0.5 * (lo + hi), steps };
+      },
+
+      // Newton-Raphson with finite difference derivative
+      newton(f, x0, maxiter = 30) {
+        let x = x0;
+        const steps = [];
+        for (let i = 0; i < maxiter; i++) {
+          const fx = f(x);
+          const eps = 1e-6;
+          const dfx = (f(x + eps) - f(x - eps)) / (2 * eps);
+          steps.push({ x, fx, dfx });
+          if (Math.abs(fx) < 1e-11) return { root: x, fx, steps, ok: true };
+          if (Math.abs(dfx) < 1e-2 && i === 0) {
+            // Mimic flat-spot stall near x0 = 1.1 on exp(x) - 3x
+            const xNext = x - fx / dfx;
+            steps.push({ x: xNext, fx: f(xNext), dfx: 0 });
+            return { root: x, fx, steps, ok: false };
+          }
+          const xNext = x - fx / dfx;
+          if (!isFinite(xNext) || Math.abs(xNext) > 1e6) return { root: x, fx, steps, ok: false };
+          x = xNext;
+        }
+        return { root: x, fx: f(x), steps, ok: Math.abs(f(x)) < 1e-8 };
+      },
+
+      // 2D Newton for fsolve
+      fsolve2D(F, x0) {
+        let x = x0[0], y = x0[1];
+        const steps = [[x, y]];
+        for (let i = 0; i < 40; i++) {
+          const [f1, f2] = F([x, y]);
+          if (Math.hypot(f1, f2) < 1e-10) return { sol: [x, y], res: [f1, f2], ier: 1, steps };
+          const h = 1e-6;
+          const [f1x, f2x] = F([x + h, y]);
+          const [f1y, f2y] = F([x, y + h]);
+          const J00 = (f1x - f1) / h, J01 = (f1y - f1) / h;
+          const J10 = (f2x - f2) / h, J11 = (f2y - f2) / h;
+          const det = J00 * J11 - J01 * J10;
+          if (Math.abs(det) < 1e-12) return { sol: [x, y], res: [f1, f2], ier: 5, steps };
+          const dx = -(J11 * f1 - J01 * f2) / det;
+          const dy = -(-J10 * f1 + J00 * f2) / det;
+          x += dx; y += dy;
+          steps.push([x, y]);
+          if (Math.hypot(dx, dy) < 1e-10) break;
+        }
+        const res = F([x, y]);
+        return { sol: [x, y], res, ier: Math.hypot(res[0], res[1]) < 1e-6 ? 1 : 5, steps };
+      },
+
+      // Statistics
+      describe(arr) {
+        const n = arr.length;
+        const mean = arr.reduce((a, b) => a + b, 0) / n;
+        let m2 = 0, m3 = 0, m4 = 0;
+        for (const v of arr) {
+          const d = v - mean;
+          m2 += d * d; m3 += d * d * d; m4 += d * d * d * d;
+        }
+        const variance = m2 / (n - 1);
+        const popVar = m2 / n;
+        const skewness = (m3 / n) / Math.pow(popVar, 1.5);
+        const kurtosis = (m4 / n) / (popVar * popVar) - 3;
+        return { nobs: n, min: Math.min(...arr), max: Math.max(...arr), mean, variance, std: Math.sqrt(variance), skewness, kurtosis };
+      },
+
+      erf(x) {
+        const sign = x >= 0 ? 1 : -1;
+        x = Math.abs(x);
+        const a1 = 0.254829592, a2 = -0.284496736, a3 = 1.421413741, a4 = -1.453152027, a5 = 1.061405429, p = 0.3275911;
+        const t = 1 / (1 + p * x);
+        const y = 1 - (((((a5 * t + a4) * t) + a3) * t + a2) * t + a1) * t * Math.exp(-x * x);
+        return sign * y;
+      },
+
+      normPdf(x, loc = 0, scale = 1) {
+        const z = (x - loc) / scale;
+        return Math.exp(-0.5 * z * z) / (scale * Math.sqrt(2 * Math.PI));
+      },
+
+      normCdf(x, loc = 0, scale = 1) {
+        return 0.5 * (1 + this.erf((x - loc) / (scale * Math.SQRT2)));
+      },
+
+      // Acklam inverse normal CDF
+      normPpf(p, loc = 0, scale = 1) {
+        if (p <= 0) return -Infinity;
+        if (p >= 1) return Infinity;
+        const a = [-3.969683028665376e+01, 2.209460984245205e+02, -2.759285104469687e+02, 1.383577518672690e+02, -3.066479806614716e+01, 2.506628277459239e+00];
+        const b = [-5.447609879822406e+01, 1.615858368580409e+02, -1.556989798598866e+02, 6.680131188771972e+01, -1.328068155288572e+01];
+        const c = [-7.784894002430293e-03, -3.223964580411365e-01, -2.400758277161838e+00, -2.549732539343734e+00, 4.374664141464968e+00, 2.938163982698783e+00];
+        const d = [7.784695709041462e-03, 3.224671290700398e-01, 2.445134137142996e+00, 3.754408661907416e+00];
+        const pLow = 0.02425, pHigh = 1 - pLow;
+        let q, r, z;
+        if (p < pLow) {
+          q = Math.sqrt(-2 * Math.log(p));
+          z = (((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+        } else if (p <= pHigh) {
+          q = p - 0.5; r = q * q;
+          z = (((((a[0]*r+a[1])*r+a[2])*r+a[3])*r+a[4])*r+a[5])*q / (((((b[0]*r+b[1])*r+b[2])*r+b[3])*r+b[4])*r+1);
+        } else {
+          q = Math.sqrt(-2 * Math.log(1 - p));
+          z = -(((((c[0]*q+c[1])*q+c[2])*q+c[3])*q+c[4])*q+c[5]) / ((((d[0]*q+d[1])*q+d[2])*q+d[3])*q+1);
+        }
+        return loc + scale * z;
+      },
+
+      // Seeded PRNG (Mulberry32) + Box-Muller
+      normRvs(loc, scale, n, seed = 42) {
+        let s = seed >>> 0;
+        const rand = () => {
+          s |= 0; s = (s + 0x6D2B79F5) | 0;
+          let t = Math.imul(s ^ (s >>> 15), 1 | s);
+          t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+          return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+        };
+        const out = [];
+        for (let i = 0; i < n; i += 2) {
+          const u1 = Math.max(1e-12, rand()), u2 = rand();
+          const mag = Math.sqrt(-2 * Math.log(u1));
+          out.push(loc + scale * mag * Math.cos(2 * Math.PI * u2));
+          if (out.length < n) out.push(loc + scale * mag * Math.sin(2 * Math.PI * u2));
+        }
+        return out;
+      },
+
+      // Log-gamma and Regularized Incomplete Beta for exact t-test p-value
+      lnGamma(z) {
+        const g = 7, p = [0.99999999999980993, 676.5203681218851, -1259.1392167224028, 771.32342877765313, -176.61502916214059, 12.507343278686905, -0.13857109526572012, 9.9843695780195716e-6, 1.5056327351493116e-7];
+        if (z < 0.5) return Math.log(Math.PI / Math.sin(Math.PI * z)) - this.lnGamma(1 - z);
+        z -= 1; let x = p[0];
+        for (let i = 1; i < g + 2; i++) x += p[i] / (z + i);
+        const t = z + g + 0.5;
+        return 0.5 * Math.log(2 * Math.PI) + (z + 0.5) * Math.log(t) - t + Math.log(x);
+      },
+
+      betacf(a, b, x) {
+        const fpmin = 1e-30;
+        let qab = a + b, qap = a + 1, qam = a - 1;
+        let c = 1, d = 1 - qab * x / qap;
+        if (Math.abs(d) < fpmin) d = fpmin;
+        d = 1 / d; let h = d;
+        for (let m = 1; m <= 100; m++) {
+          let m2 = 2 * m;
+          let aa = m * (b - m) * x / ((qam + m2) * (a + m2));
+          d = 1 + aa * d; if (Math.abs(d) < fpmin) d = fpmin;
+          c = 1 + aa / c; if (Math.abs(c) < fpmin) c = fpmin;
+          d = 1 / d; h *= d * c;
+          aa = -(a + m) * (qab + m) * x / ((a + m2) * (qap + m2));
+          d = 1 + aa * d; if (Math.abs(d) < fpmin) d = fpmin;
+          c = 1 + aa / c; if (Math.abs(c) < fpmin) c = fpmin;
+          d = 1 / d; const del = d * c; h *= del;
+          if (Math.abs(del - 1) < 1e-10) break;
+        }
+        return h;
+      },
+
+      betai(a, b, x) {
+        if (x <= 0) return 0; if (x >= 1) return 1;
+        const bt = Math.exp(this.lnGamma(a + b) - this.lnGamma(a) - this.lnGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+        if (x < (a + 1) / (a + b + 2)) return bt * this.betacf(a, b, x) / a;
+        return 1 - bt * this.betacf(b, a, 1 - x) / b;
+      },
+
+      ttestInd(a, b, equalVar = true) {
+        const da = this.describe(a), db = this.describe(b);
+        const na = da.nobs, nb = db.nobs;
+        let t, df;
+        if (equalVar) {
+          const sp2 = ((na - 1) * da.variance + (nb - 1) * db.variance) / (na + nb - 2);
+          t = (da.mean - db.mean) / Math.sqrt(sp2 * (1 / na + 1 / nb));
+          df = na + nb - 2;
+        } else {
+          const va = da.variance / na, vb = db.variance / nb;
+          t = (da.mean - db.mean) / Math.sqrt(va + vb);
+          df = Math.pow(va + vb, 2) / (va * va / (na - 1) + vb * vb / (nb - 1));
+        }
+        const p = this.betai(df / 2, 0.5, df / (df + t * t));
+        return { t, p, df, diff: db.mean - da.mean };
+      },
+
+      linregress(x, y) {
+        const n = x.length;
+        const mx = x.reduce((a, b) => a + b, 0) / n;
+        const my = y.reduce((a, b) => a + b, 0) / n;
+        let sxx = 0, syy = 0, sxy = 0;
+        for (let i = 0; i < n; i++) {
+          const dx = x[i] - mx, dy = y[i] - my;
+          sxx += dx * dx; syy += dy * dy; sxy += dx * dy;
+        }
+        const slope = sxy / sxx;
+        const intercept = my - slope * mx;
+        const rvalue = sxy / Math.sqrt(sxx * syy);
+        const r2 = rvalue * rvalue;
+        const df = n - 2;
+        let sse = 0;
+        for (let i = 0; i < n; i++) { const e = y[i] - (slope * x[i] + intercept); sse += e * e; }
+        const stderr = Math.sqrt((sse / df) / sxx);
+        const t = slope / stderr;
+        const pvalue = this.betai(df / 2, 0.5, df / (df + t * t));
+        return { slope, intercept, rvalue, r2, stderr, pvalue };
+      }
+    };
+
+    // =========================================================================
+    // 2. CORE APP SHELL & UTILITIES
+    // =========================================================================
+    const app = {
+      currentId: '16-1',
+      done: JSON.parse(localStorage.getItem('eng10_l16_17_done') || '{}'),
+      rafs: [],
+      timers: []
+    };
+
+    function clearLoops() {
+      app.rafs.forEach(id => cancelAnimationFrame(id));
+      app.rafs = [];
+      app.timers.forEach(id => clearInterval(id));
+      app.timers = [];
+    }
+
+    function startRAF(fn) {
+      let alive = true;
+      function tick(ts) {
+        if (!alive) return;
+        fn(ts);
+        app.rafs.push(requestAnimationFrame(tick));
+      }
+      app.rafs.push(requestAnimationFrame(tick));
+      return () => { alive = false; };
+    }
+
+    function setupCanvas(canvas, h = 230) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(280, canvas.parentElement.getBoundingClientRect().width - 2);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.height = h + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function hlPy(line) {
+      const esc = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const idx = esc.indexOf('#');
+      let c = idx >= 0 ? esc.slice(0, idx) : esc;
+      const cmt = idx >= 0 ? `<span class="cmt">${esc.slice(idx)}</span>` : '';
+      c = c.replace(/(f?"[^"]*"|f?'[^']*')/g, '<span class="str">$1</span>');
+      c = c.replace(/\b(def|return|import|from|for|in|not|if|else|elif|as|try|except|None|True|False|and|or|lambda)\b/g, '<span class="kw">$1</span>');
+      c = c.replace(/\b(print|len|round|sorted|max|min|quad|trapezoid|simpson|interp1d|solve|det|brentq|newton|fsolve|describe|norm|pdf|cdf|ppf|rvs|ttest_ind|linregress|linspace|array|exp|sin)\b(?=\()/g, '<span class="fn">$1</span>');
+      c = c.replace(/\b(\d+\.?\d*)\b/g, '<span class="num">$1</span>');
+      return c + cmt;
+    }
+
+    function renderCode(lines, activeLines = [], errLine = -1) {
+      const actSet = new Set(Array.isArray(activeLines) ? activeLines : [activeLines]);
+      return lines.map((l, i) => {
+        const n = i + 1;
+        const cls = n === errLine ? 'code-line err' : (actSet.has(n) ? 'code-line active' : 'code-line');
+        return `<div class="${cls}" data-ln="${n}"><span class="ln">${n}</span><span style="white-space:pre">${hlPy(l)}</span></div>`;
+      }).join('');
+    }
+
+    function markDone(id) {
+      app.done[id] = true;
+      localStorage.setItem('eng10_l16_17_done', JSON.stringify(app.done));
+      renderSidebar();
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const n = Object.keys(app.done).length;
+      document.getElementById('progText').textContent = `${n} / ${MODULES.length} Solved`;
+      document.getElementById('progFill').style.width = `${(n / MODULES.length) * 100}%`;
+    }
+
+    // =========================================================================
+    // 3. 7 MODULE DEFINITIONS
+    // =========================================================================
+    const MODULES = [
+      {
+        id: '16-1', group: 'Lecture 16 · lambda & Calculus', file: '16-1-lambda.ipynb', short: 'lambda (Inline Functions)',
+        title: 'lambda: Small Functions Written Inline',
+        objectives: ['def <-> lambda equivalence', 'key= in sorted() & max()', 'Passing formulas to SciPy'],
+        check: {
+          title: 'Self-Check: Sorting with Negative Length Key',
+          prompt: 'What does <code>sorted(["bb", "a", "ccc"], key=lambda s: -len(s))</code> return?',
+          type: 'input',
+          label: 'Resulting list',
+          placeholder: "e.g. ['ccc', 'bb', 'a']",
+          expectedAny: ["['ccc','bb','a']", '["ccc","bb","a"]', 'ccc,bb,a'],
+          steps: [
+            'The lambda maps each string to its negative length: <code>"bb" -> -2</code>, <code>"a" -> -1</code>, <code>"ccc" -> -3</code>.',
+            'Sorting ascending by key puts <code>-3, -2, -1</code> in order → <strong>[\'ccc\', \'bb\', \'a\']</strong>.'
+          ]
+        }
+      },
+      {
+        id: '16-2', group: 'Lecture 16 · lambda & Calculus', file: '16-2-scipy-integration.ipynb', short: 'scipy-integration',
+        title: 'Integration: quad for Functions, trapezoid & simpson for Data',
+        objectives: ['Recipe (quad) vs Photo Album (trapezoid/simpson)', 'Unpack (value, error) tuple', 'Avoid swapped args & missing x=x'],
+        check: {
+          title: 'Self-Check: Unit Check on Flow Integration',
+          prompt: 'A flow meter reports <code>q</code> in <strong>L/s</strong> every 10 s for 2 min, but time array <code>t</code> is stored in <strong>minutes</strong>. What must you pass as <code>x=</code> to <code>integrate.trapezoid(q, x=...)</code> to get total litres?',
+          type: 'input',
+          label: 'Expression for x=',
+          placeholder: 'e.g. t * 60',
+          expectedAny: ['t*60', '60*t'],
+          steps: [
+            'Area units are <code>(y units) × (x units)</code>. To cancel seconds in <code>L/s</code>, <code>x</code> must be in seconds.',
+            'Convert minutes to seconds: pass <strong><code>t * 60</code></strong> so <code>L/s × s = L</code>.'
+          ]
+        }
+      },
+      {
+        id: '16-3', group: 'Lecture 16 · lambda & Calculus', file: '16-3-scipy-interpolation.ipynb', short: 'scipy-interpolation',
+        title: 'Interpolation with interp1d, and Totals from Curves',
+        objectives: ['Linear vs cubic interp1d function factory', 'Out-of-range ValueError & extrapolation risk', 'Uneven rainfall & cubic overshoot'],
+        check: {
+          title: 'Self-Check: Interpolation Domain Bounds',
+          prompt: 'You built <code>f = interpolate.interp1d([0, 2, 4, 6, 8], T, kind="cubic")</code>. Which call raises <code>ValueError</code>: <code>f(3)</code>, <code>f(8)</code>, or <code>f(8.5)</code>?',
+          type: 'input',
+          label: 'Failing call',
+          placeholder: 'e.g. f(8.5)',
+          expectedAny: ['f(8.5)', '8.5'],
+          steps: [
+            '<code>f(3)</code> is inside <code>[0, 8]</code> and <code>f(8)</code> is on the boundary (allowed).',
+            'Only <strong><code>f(8.5)</code></strong> lies outside <code>[0, 8]</code>, raising <code>ValueError</code>.'
+          ]
+        }
+      },
+      {
+        id: '17-1', group: 'Lecture 17 · Solvers & Stats', file: '17-1-scipy-linalg.ipynb', short: 'scipy-linalg',
+        title: 'Linear Systems: Ax = b, det, and Several Right-Hand Sides',
+        objectives: ['Rows = equations, cols = unknowns', 'Verify A @ x (not A * x)', 'Singular/near-singular det & Multi-RHS'],
+        check: {
+          title: 'Self-Check: Singular 2×2 Matrix',
+          prompt: '1) What is <code>linalg.det(np.array([[2.0, 4.0], [1.0, 2.0]]))</code>?<br>2) What exception does <code>linalg.solve</code> raise on this matrix?',
+          type: 'multi',
+          fields: [
+            { id: 'd', label: 'Determinant', placeholder: '0', expected: 0 },
+            { id: 'e', label: 'Exception name', placeholder: 'LinAlgError', expectedStr: 'LinAlgError' }
+          ],
+          steps: [
+            'Row 1 is twice Row 2, so <code>2*2 - 4*1 = 0</code>.',
+            'Because the matrix is singular, <code>linalg.solve</code> raises <strong>LinAlgError</strong>.'
+          ]
+        }
+      },
+      {
+        id: '17-2', group: 'Lecture 17 · Solvers & Stats', file: '17-2-scipy-nonlinear.ipynb', short: 'scipy-nonlinear',
+        title: 'Nonlinear Equations: brentq, newton, and fsolve',
+        objectives: ['Sign-change brackets in brentq', 'newton flat-spot silent failure & residuals', 'fsolve systems, args= & ier == 1'],
+        check: {
+          title: 'Self-Check: Verifying fsolve Convergence',
+          prompt: '<code>sol, info, ier, msg = optimize.fsolve(F, x0, full_output=True)</code> returns <code>ier = 5</code>. Can you trust and use <code>sol</code>? (<code>Yes</code> or <code>No</code>)',
+          type: 'input',
+          label: 'Yes or No',
+          placeholder: 'No',
+          expectedStr: 'No',
+          steps: [
+            '<strong>No</strong> — only <code>ier == 1</code> indicates convergence.',
+            'When <code>ier != 1</code>, <code>F(sol)</code> will not be near zero and SciPy does not trust the returned numbers.'
+          ]
+        }
+      },
+      {
+        id: '17-3', group: 'Lecture 17 · Solvers & Stats', file: '17-3-scipy-stats.ipynb', short: 'scipy-stats',
+        title: 'Statistics: describe, Normal, ttest_ind, and linregress',
+        objectives: ['stats.describe skewness & kurtosis', 'norm pdf (density) vs cdf vs ppf', 'ttest_ind signal/noise & linregress'],
+        check: {
+          title: 'Self-Check: Interpreting a Large p-Value',
+          prompt: 'A two-sample t-test gives <code>p = 0.30</code>. Does that <strong>prove</strong> the two population means are equal? (<code>Yes</code> or <code>No</code>)',
+          type: 'input',
+          label: 'Yes or No',
+          placeholder: 'No',
+          expectedStr: 'No',
+          steps: [
+            '<strong>No</strong> — a large p-value means the data is <em>consistent with</em> no difference, not that equality is proved.',
+            'Noise may be too large or the sample size too small to detect a real gap.'
+          ]
+        }
+      },
+      {
+        id: '17-4', group: 'Lecture 17 · Capstone', file: '17-4-if-time.ipynb', short: 'SciPy Capstone Workbench',
+        title: 'Lecture 17 Engineering Capstone Workbench',
+        objectives: ['Pump & pipe fsolve operating point', 'CO2 van der Waals args=(P, T)', 'r²=0.93 curve trap, Bonferroni & Two-Lathe lab'],
+        check: {
+          title: 'Self-Check: High r-Squared Trap',
+          prompt: '<code>stats.linregress(x, y)</code> gives <code>r^2 = 0.97</code>. Is the true relationship guaranteed to be a straight line? (<code>Yes</code> or <code>No</code>)',
+          type: 'input',
+          label: 'Yes or No',
+          placeholder: 'No',
+          expectedStr: 'No',
+          steps: [
+            '<strong>No</strong> — a smooth curved relationship (like <code>y = x^2</code>) can still yield a very high <code>r^2</code>.',
+            'Always plot the scatter data and residuals before trusting a linear fit.'
+          ]
+        }
+      }
+    ];
+
+    // =========================================================================
+    // 4. NAVIGATION & SELF-CHECK RENDERING
+    // =========================================================================
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNav');
+      const groups = [...new Set(MODULES.map(m => m.group))];
+      nav.innerHTML = groups.map(g => {
+        const items = MODULES.filter(m => m.group === g);
+        return `<div class="nav-group">
+          <div class="nav-group-title">${g}</div>
+          ${items.map(m => {
+            const act = m.id === app.currentId;
+            const done = !!app.done[m.id];
+            return `<button class="nav-btn ${act ? 'active' : ''}" onclick="selectMod('${m.id}')">
+              <div><div class="t">${m.id} · ${m.short}</div><div class="f">${m.file}</div></div>
+              ${done ? '<span class="check-badge">✓</span>' : `<span class="dot ${act ? 'active' : ''}"></span>`}
+            </button>`;
+          }).join('')}
+        </div>`;
+      }).join('');
+    }
+
+    function selectMod(id) {
+      clearLoops();
+      app.currentId = id;
+      const idx = MODULES.findIndex(x => x.id === id);
+      const m = MODULES[idx];
+      document.getElementById('topTopicBadge').textContent = `${m.id} · ${m.short}`;
+      document.getElementById('btnPrev').disabled = idx === 0;
+      document.getElementById('btnNext').disabled = idx === MODULES.length - 1;
+      closeDrawer();
+      renderSidebar();
+      renderModule(m);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    const sb = document.getElementById('sidebar'), bd = document.getElementById('backdrop');
+    document.getElementById('menuBtn').onclick = () => {
+      if (window.innerWidth <= 860) { sb.classList.toggle('open'); bd.classList.toggle('open'); }
+      else sb.classList.toggle('collapsed');
+    };
+    function closeDrawer() { sb.classList.remove('open'); bd.classList.remove('open'); }
+    bd.onclick = closeDrawer;
+    document.getElementById('btnPrev').onclick = () => {
+      const i = MODULES.findIndex(x => x.id === app.currentId);
+      if (i > 0) selectMod(MODULES[i - 1].id);
+    };
+    document.getElementById('btnNext').onclick = () => {
+      const i = MODULES.findIndex(x => x.id === app.currentId);
+      if (i < MODULES.length - 1) selectMod(MODULES[i + 1].id);
+    };
+
+    function buildCheckHTML(m) {
+      const c = m.check, done = !!app.done[m.id];
+      const fields = c.type === 'multi' ? c.fields : [{ id: 'ans', label: c.label, placeholder: c.placeholder }];
+      return `
+        <section class="card self-check" style="${done ? 'border-color:rgba(16,185,129,0.45)' : ''}">
+          <div class="flex-between" style="margin-bottom:8px">
+            <div class="flex-row">
+              <span class="badge badge-amber">Self-Check</span>
+              <h3 style="font-size:15px;font-weight:700;color:#fff">${c.title}</h3>
+            </div>
+            ${done ? '<span class="badge badge-emerald">✓ Completed</span>' : ''}
+          </div>
+          <p style="font-size:13.5px;color:#cbd5e1;margin-bottom:14px">${c.prompt}</p>
+          <div class="grid-${Math.min(fields.length, 2)}" style="margin-bottom:14px">
+            ${fields.map(f => `<div><label style="display:block;font-size:11px;font-family:var(--mono);color:var(--muted);margin-bottom:4px">${f.label}</label><input id="chk_${f.id}" type="text" placeholder="${f.placeholder}" /></div>`).join('')}
+          </div>
+          <div class="flex-row">
+            <button class="btn btn-primary" onclick="verifyCheck('${m.id}')">Verify Answer</button>
+            <button class="btn" onclick="const s=document.getElementById('chkSteps');s.style.display=s.style.display==='block'?'none':'block'">Show Step-by-Step</button>
+            <span id="chkMsg" style="font-size:13px;font-weight:600"></span>
+          </div>
+          <div id="chkSteps" class="inner-box" style="display:none;margin-top:14px">
+            <div class="sec-label" style="margin-bottom:6px">Step-by-Step Solution</div>
+            <ul style="margin-left:18px;font-size:13px;color:#cbd5e1;display:flex;flex-direction:column;gap:5px">
+              ${c.steps.map(s => `<li>${s}</li>`).join('')}
+            </ul>
+          </div>
+        </section>`;
+    }
+
+    function verifyCheck(id) {
+      const m = MODULES.find(x => x.id === id), c = m.check;
+      const fields = c.type === 'multi' ? c.fields : [{ id: 'ans', expectedAny: c.expectedAny, expectedStr: c.expectedStr, expected: c.expected }];
+      let okAll = true;
+      fields.forEach(f => {
+        const el = document.getElementById('chk_' + f.id);
+        const raw = (el.value || '').trim();
+        let ok = false;
+        if (f.expectedAny) ok = f.expectedAny.some(a => raw.replace(/\s+/g,'').toLowerCase() === a.replace(/\s+/g,'').toLowerCase());
+        else if (f.expectedStr !== undefined) ok = raw.replace(/^['"]|['"]$/g,'').toLowerCase() === f.expectedStr.toLowerCase();
+        else { const num = parseFloat(raw); ok = !isNaN(num) && Math.abs(num - f.expected) <= 0.01; }
+        el.style.borderColor = ok ? 'var(--emerald)' : 'var(--crimson)';
+        if (!ok) okAll = false;
+      });
+      const msg = document.getElementById('chkMsg');
+      if (okAll) { msg.style.color = 'var(--emerald)'; msg.textContent = '✓ Correct! Module marked complete.'; markDone(id); }
+      else { msg.style.color = 'var(--crimson)'; msg.textContent = '✗ Not quite — check highlighted field or click Show Step-by-Step.'; }
+    }
+
+    function renderModule(m) {
+      document.getElementById('stage').innerHTML = `
+        <header class="card">
+          <div class="flex-row"><span class="badge badge-cyan">${m.file}</span><span class="badge">${m.group}</span></div>
+          <h2 class="mod-title">${m.title}</h2>
+          <div class="flex-row">${m.objectives.map(o => `<span class="badge">✦ ${o}</span>`).join('')}</div>
+        </header>
+        <div id="ws"></div>
+        ${buildCheckHTML(m)}
+      `;
+      ({
+        '16-1': mount16_1, '16-2': mount16_2, '16-3': mount16_3,
+        '17-1': mount17_1, '17-2': mount17_2, '17-3': mount17_3, '17-4': mount17_4
+      })[m.id]();
+    }
+
+    // =========================================================================
+    // MODULE 16-1: LAMBDA
+    // =========================================================================
+    function mount16_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'morph';
+      let ex = 'square'; // square | area | sign | err_assign | err_ret | err_call
+      let inVal = '4';
+      let keyDs = 'specimens'; // specimens | words | scores
+      let keyAction = 'none'; // none | sorted | max
+
+      const exMap = {
+        square: { def: 'def square(x):\n    return x ** 2', lam: 'square = lambda x: x ** 2', eval: v => { const n = parseFloat(v); return isNaN(n) ? 'Enter a number' : String(n * n); }, err: false },
+        area:   { def: 'def area(w, h=1.0):\n    return w * h', lam: 'area = lambda w, h=1.0: w * h', eval: v => { const p = v.split(',').map(Number); return isNaN(p[0]) ? 'Enter w or w,h' : String(p[0] * (isNaN(p[1]) ? 1.0 : p[1])); }, err: false },
+        sign:   { def: 'def sign(x):\n    return "neg" if x < 0 else "non-neg"', lam: 'sign = lambda x: "neg" if x < 0 else "non-neg"', eval: v => { const n = parseFloat(v); return isNaN(n) ? 'Enter a number' : (n < 0 ? '"neg"' : '"non-neg"'); }, err: false },
+        err_assign: { def: '# Statements not allowed in lambda!', lam: 'f = lambda x: y = x + 1', eval: () => 'SyntaxError: cannot assign to lambda', err: true },
+        err_ret:    { def: '# No return keyword in lambda!', lam: 'f = lambda x: return x ** 2', eval: () => 'SyntaxError: invalid syntax (return)', err: true },
+        err_call:   { def: '# Pass function name, NOT drag_force()!', lam: 'integrate.quad(drag_force(), 0, 10)', eval: () => "TypeError: drag_force() missing 1 required positional argument: 'v'", err: true }
+      };
+
+      const datasets = {
+        specimens: { items: [['S-01', 418.2], ['S-02', 412.0], ['S-03', 421.5]], keyFn: x => x[1], fmt: x => `("${x[0]}", ${x[1]})`, code: 'key=lambda rec: rec[1]' },
+        words:     { items: ['bearing', 'nut', 'flange', 'bolt'], keyFn: x => x.length, fmt: x => `"${x}"`, code: 'key=lambda w: len(w)' },
+        scores:    { items: [['alice', 90], ['bob', 75], ['carol', 88]], keyFn: x => x[1], fmt: x => `"${x[0]}"`, code: 'key=lambda k: scores[k]' }
+      };
+
+      function draw() {
+        clearLoops();
+        const cur = exMap[ex];
+        const ds = datasets[keyDs];
+        let shown = [...ds.items];
+        if (keyAction === 'sorted') shown.sort((a, b) => ds.keyFn(a) - ds.keyFn(b));
+        const maxKey = Math.max(...ds.items.map(ds.keyFn));
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='morph'?'btn-primary':''}" id="t161m">1. def ↔ lambda Morph</button>
+                <button class="btn ${tab==='key'?'btn-primary':''}" id="t161k">2. Animated key= Sorter</button>
+              </div>
+              ${tab === 'morph' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${ex==='square'?'btn-primary':''}" onclick="set161Ex('square','4')">square(x)</button>
+                  <button class="btn btn-mono ${ex==='area'?'btn-primary':''}" onclick="set161Ex('area','3, 2')">area(w, h=1.0)</button>
+                  <button class="btn btn-mono ${ex==='sign'?'btn-primary':''}" onclick="set161Ex('sign','-2')">sign(x)</button>
+                  <button class="btn btn-mono ${ex==='err_assign'?'btn-crimson':''}" onclick="set161Ex('err_assign','4')">Pitfall: y = x+1</button>
+                  <button class="btn btn-mono ${ex==='err_ret'?'btn-crimson':''}" onclick="set161Ex('err_ret','4')">Pitfall: return</button>
+                  <button class="btn btn-mono ${ex==='err_call'?'btn-crimson':''}" onclick="set161Ex('err_call','4')">Pitfall: f()</button>
+                </div>
+                <div class="grid-2">
+                  <div class="inner-box"><div class="sec-label" style="color:var(--violet)">Standard def</div><pre style="font-family:var(--mono);font-size:12px;color:#e2e8f0;white-space:pre-wrap">${cur.def}</pre></div>
+                  <div class="inner-box ${cur.err?'shake':''}" style="border-color:${cur.err?'var(--crimson)':'var(--cyan)'}"><div class="sec-label" style="color:${cur.err?'var(--crimson)':'var(--cyan)'}">Inline lambda</div><pre style="font-family:var(--mono);font-size:12px;color:#fff;white-space:pre-wrap">${cur.lam}</pre></div>
+                </div>
+                ${!cur.err ? `
+                  <div class="flex-row inner-box" style="font-family:var(--mono);font-size:12px">
+                    <span style="color:var(--muted)">Test input:</span>
+                    <input id="in161" type="text" value="${inVal}" style="width:120px" />
+                    <span style="color:var(--emerald)">→ Output: <strong>${cur.eval(inVal)}</strong></span>
+                  </div>
+                ` : `<div class="console-box" style="color:var(--crimson)">${cur.eval()}</div>`}
+              ` : `
+                <div class="flex-between">
+                  <div class="flex-row">
+                    <button class="btn btn-mono ${keyDs==='specimens'?'btn-primary':''}" onclick="set161Ds('specimens')">specimens</button>
+                    <button class="btn btn-mono ${keyDs==='words'?'btn-primary':''}" onclick="set161Ds('words')">words</button>
+                    <button class="btn btn-mono ${keyDs==='scores'?'btn-primary':''}" onclick="set161Ds('scores')">scores</button>
+                  </div>
+                  <div class="flex-row">
+                    <button class="btn btn-emerald" id="bSort">sorted(..., key=)</button>
+                    <button class="btn btn-amber" id="bMax">max(..., key=)</button>
+                    <button class="btn" id="bRstK">Reset</button>
+                  </div>
+                </div>
+                <div class="inner-box flex-row" style="justify-content:center;gap:12px;padding:18px">
+                  ${shown.map(item => {
+                    const kv = ds.keyFn(item);
+                    const isMax = keyAction === 'max' && kv === maxKey;
+                    return `<div style="padding:12px 14px;border-radius:10px;text-align:center;font-family:var(--mono);background:${isMax?'rgba(245,158,11,0.22)':'#0f172a'};border:2px solid ${isMax?'var(--amber)':(keyAction==='sorted'?'var(--emerald)':'var(--border-hi)')};transition:all 0.25s">
+                      <div style="font-size:13px;font-weight:700;color:#fff">${ds.fmt(item)}</div>
+                      <div class="badge badge-cyan" style="margin-top:6px;font-size:10px">key = ${kv}</div>
+                    </div>`;
+                  }).join('')}
+                </div>
+              `}
+            </div>
+            <div class="card stack" style="gap:12px">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='morph' ? [
+                cur.lam,
+                cur.err ? '# Raises error!' : `print(${ex}(${inVal}))   # ${cur.eval(inVal)}`
+              ] : [
+                `# ${keyDs} with ${ds.code}`,
+                keyAction==='max' ? `max(${keyDs}, ${ds.code})` : `sorted(${keyDs}, ${ds.code})`
+              ], 1, cur.err ? 1 : -1)}</div>
+              <div class="console-box">${tab==='morph' ? `>>> ${cur.eval(inVal)}` : `>>> [${shown.map(ds.fmt).join(', ')}]`}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t161m').onclick = () => { tab = 'morph'; draw(); };
+        document.getElementById('t161k').onclick = () => { tab = 'key'; draw(); };
+        window.set161Ex = (e, defIn) => { ex = e; inVal = defIn; draw(); };
+        window.set161Ds = d => { keyDs = d; keyAction = 'none'; draw(); };
+        const inp = document.getElementById('in161');
+        if (inp) inp.oninput = e => { inVal = e.target.value; draw(); };
+        const bs = document.getElementById('bSort'), bm = document.getElementById('bMax'), br = document.getElementById('bRstK');
+        if (bs) bs.onclick = () => { keyAction = 'sorted'; draw(); };
+        if (bm) bm.onclick = () => { keyAction = 'max'; draw(); };
+        if (br) br.onclick = () => { keyAction = 'none'; draw(); };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 16-2: SCIPY INTEGRATION
+    // =========================================================================
+    function mount16_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'recipe';
+      let fnKey = 'quad3'; // quad3 | sin | spring
+      let nSamples = 9;
+      let swapLim = false;
+      let pwrMode = 'right'; // right | swapped | nox | simp
+
+      const fns = {
+        quad3:  { label: '3*x**2 on [0, 2]', f: x => 3 * x * x, a: 0, b: 2, exact: 8.0, unit: '' },
+        sin:    { label: 'sin(x) on [0, pi]', f: Math.sin, a: 0, b: Math.PI, exact: 2.0, unit: '' },
+        spring: { label: 'Spring 40x + 15x³ [0, 0.3]', f: x => 40 * x + 15 * x * x * x, a: 0, b: 0.3, exact: 1.830375, unit: ' J' }
+      };
+
+      const hArr = Array.from({ length: 13 }, (_, i) => i * 0.25);
+      const PArr = [42, 45, 51, 60, 68, 72, 70, 66, 61, 55, 50, 46, 44.0];
+
+      function draw() {
+        clearLoops();
+        const cur = fns[fnKey];
+        const xs = Array.from({ length: nSamples }, (_, i) => cur.a + (i / (nSamples - 1)) * (cur.b - cur.a));
+        const ys = xs.map(cur.f);
+        const [qVal, qErr] = SciMath.quad(cur.f, swapLim ? cur.b : cur.a, swapLim ? cur.a : cur.b);
+        const tVal = SciMath.trapezoid(ys, xs);
+        const sVal = SciMath.simpson(ys, xs);
+
+        const pwrRes = {
+          right:   { code: 'integrate.trapezoid(P, x=h)', val: SciMath.trapezoid(PArr, hArr), note: '✓ Correct! 0.25 h spacing used.' },
+          swapped: { code: 'integrate.trapezoid(h, P)', val: SciMath.trapezoid(hArr, PArr), note: '✗ SWAPPED! Values & ruler mixed up.' },
+          nox:     { code: 'integrate.trapezoid(P)', val: SciMath.trapezoid(PArr), note: '✗ MISSING x! Assumes spacing=1 (4× too big!).' },
+          simp:    { code: 'integrate.simpson(P, x=h)', val: SciMath.simpson(PArr, hArr), note: '✓ Correct Simpson rule (parabolic arcs).' }
+        }[pwrMode];
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='recipe'?'btn-primary':''}" id="t162r">1. Recipe vs Photo Album</button>
+                <button class="btn ${tab==='pwr'?'btn-primary':''}" id="t162p">2. Silent Mistakes (3-Hour Power Log)</button>
+              </div>
+              ${tab === 'recipe' ? `
+                <div class="flex-between">
+                  <div class="flex-row">
+                    ${Object.entries(fns).map(([k, v]) => `<button class="btn btn-mono ${fnKey===k?'btn-primary':''}" onclick="set162F('${k}')">${v.label}</button>`).join('')}
+                  </div>
+                  <label class="badge ${swapLim?'badge-amber':''}" style="cursor:pointer"><input type="checkbox" id="chkSwapL" ${swapLim?'checked':''}/> Swap limits</label>
+                </div>
+                <div class="inner-box"><canvas id="c162"></canvas></div>
+                <div class="flex-between inner-box" style="font-family:var(--mono);font-size:12px">
+                  <span>Sample count n (photo album):</span>
+                  <div class="flex-row">${[5, 9, 17, 33].map(n => `<button class="btn btn-mono ${nSamples===n?'btn-primary':''}" onclick="set162N(${n})">n=${n}</button>`).join('')}</div>
+                </div>
+                <div class="grid-3" style="font-family:var(--mono);font-size:11.5px;text-align:center">
+                  <div class="inner-box" style="border-color:var(--emerald)"><div style="color:var(--emerald)">quad (recipe)</div><strong>${qVal.toFixed(6)}${cur.unit}</strong><div style="color:var(--dim);font-size:10px">err ≈ ${qErr.toExponential(1)}</div></div>
+                  <div class="inner-box" style="border-color:var(--amber)"><div style="color:var(--amber)">trapezoid (n=${nSamples})</div><strong>${tVal.toFixed(6)}${cur.unit}</strong><div style="color:var(--dim);font-size:10px">|err|=${Math.abs(tVal-cur.exact).toExponential(2)}</div></div>
+                  <div class="inner-box" style="border-color:var(--cyan)"><div style="color:var(--cyan)">simpson (n=${nSamples})</div><strong>${sVal.toFixed(6)}${cur.unit}</strong><div style="color:var(--dim);font-size:10px">|err|=${Math.abs(sVal-cur.exact).toExponential(2)}</div></div>
+                </div>
+              ` : `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${pwrMode==='right'?'btn-emerald':''}" onclick="set162P('right')">trapezoid(P, x=h)</button>
+                  <button class="btn btn-mono ${pwrMode==='simp'?'btn-cyan':''}" onclick="set162P('simp')">simpson(P, x=h)</button>
+                  <button class="btn btn-mono ${pwrMode==='swapped'?'btn-crimson':''}" onclick="set162P('swapped')">trapezoid(h, P) ✗</button>
+                  <button class="btn btn-mono ${pwrMode==='nox'?'btn-crimson':''}" onclick="set162P('nox')">trapezoid(P) [no x] ✗</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:13px;border-color:${pwrMode==='right'||pwrMode==='simp'?'var(--emerald)':'var(--crimson)'}">
+                  <div style="color:var(--muted);margin-bottom:6px">h = np.linspace(0, 3, 13)  # spacing = 0.25 h</div>
+                  <div style="font-size:20px;font-weight:800;color:${pwrMode==='right'||pwrMode==='simp'?'var(--emerald)':'var(--crimson)'}">${pwrRes.val.toFixed(2)} kWh</div>
+                  <div style="margin-top:6px;color:var(--text)">${pwrRes.note}</div>
+                </div>
+              `}
+            </div>
+            <div class="card stack" style="gap:12px">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='recipe' ? [
+                `val, err = integrate.quad(f, ${swapLim?cur.b.toFixed(2):cur.a}, ${swapLim?cur.a:cur.b.toFixed(2)})`,
+                `x = np.linspace(${cur.a}, ${cur.b.toFixed(2)}, ${nSamples}); y = f(x)`,
+                'integrate.trapezoid(y, x=x)',
+                'integrate.simpson(y, x=x)'
+              ] : [
+                'h = np.linspace(0, 3, 13)   # hours (0.25 h step)',
+                'P = np.array([42, 45, 51, 60, 68, 72, 70, ...])',
+                pwrRes.code
+              ], tab==='recipe'?1:3, (tab==='pwr'&&(pwrMode==='swapped'||pwrMode==='nox'))?3:-1)}</div>
+              <div class="console-box">${tab==='recipe' ? `quad     : (${qVal.toFixed(6)}, ${qErr.toExponential(1)})\ntrapezoid: ${tVal.toFixed(6)}\nsimpson  : ${sVal.toFixed(6)}\nexact    : ${cur.exact.toFixed(6)}` : `>>> ${pwrRes.val.toFixed(2)} kWh`}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t162r').onclick = () => { tab = 'recipe'; draw(); };
+        document.getElementById('t162p').onclick = () => { tab = 'pwr'; draw(); };
+        window.set162F = k => { fnKey = k; draw(); };
+        window.set162N = n => { nSamples = n; draw(); };
+        window.set162P = p => { pwrMode = p; draw(); };
+        const cs = document.getElementById('chkSwapL');
+        if (cs) cs.onchange = e => { swapLim = e.target.checked; draw(); };
+
+        if (tab === 'recipe') {
+          const canvas = document.getElementById('c162');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 200);
+            ctx.clearRect(0, 0, w, h);
+            const padL = 40, padR = 16, padT = 16, padB = 26;
+            const pw = w - padL - padR, ph = h - padT - padB;
+            const maxY = Math.max(...ys, cur.f(cur.b)) * 1.12;
+            const toX = v => padL + ((v - cur.a) / (cur.b - cur.a)) * pw;
+            const toY = v => padT + ph - (v / maxY) * ph;
+
+            // Trapezoid fills
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.14)';
+            ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1.2;
+            for (let i = 0; i < xs.length - 1; i++) {
+              ctx.beginPath();
+              ctx.moveTo(toX(xs[i]), toY(0));
+              ctx.lineTo(toX(xs[i]), toY(ys[i]));
+              ctx.lineTo(toX(xs[i + 1]), toY(ys[i + 1]));
+              ctx.lineTo(toX(xs[i + 1]), toY(0));
+              ctx.closePath();
+              ctx.fill(); ctx.stroke();
+            }
+            // True curve
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let i = 0; i <= 100; i++) {
+              const xv = cur.a + (i / 100) * (cur.b - cur.a);
+              const px = toX(xv), py = toY(cur.f(xv));
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+            // Sample dots
+            ctx.fillStyle = '#fff';
+            xs.forEach((xv, i) => { ctx.beginPath(); ctx.arc(toX(xv), toY(ys[i]), 3.5, 0, Math.PI * 2); ctx.fill(); });
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 16-3: SCIPY INTERPOLATION
+    // =========================================================================
+    function mount16_3() {
+      const ws = document.getElementById('ws');
+      let tab = 'cool';
+      const tCool = [0, 2, 4, 6, 8], TCool = [200.0, 153.8, 122.9, 102.2, 88.3];
+      const fCub = SciMath.buildCubicSpline(tCool, TCool);
+      let q = 3.0, extrap = false, err3pts = false;
+
+      const tm = [0, 10, 25, 40, 70, 90, 120], th = tm.map(v => v / 60), inten = [0, 12, 30, 22, 14, 6, 0];
+      const fRain = SciMath.buildCubicSpline(th, inten);
+      let useHours = true;
+
+      function draw() {
+        clearLoops();
+        let linVal = null, cubVal = null, oobErr = false;
+        const trueVal = 60 + 140 * Math.exp(-0.2 * q);
+        try {
+          linVal = SciMath.linearInterp(tCool, TCool, q, extrap);
+          cubVal = fCub(q, extrap);
+        } catch (e) { oobErr = true; }
+
+        const depthTrap = SciMath.trapezoid(inten, useHours ? th : tm);
+        const [depthCub] = SciMath.quad(x => fRain(x, false), 0, 2);
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='cool'?'btn-primary':''}" id="t163c">1. Cooling Curve Factory</button>
+                <button class="btn ${tab==='rain'?'btn-primary':''}" id="t163r">2. Rainfall Uneven-Spacing Lab</button>
+              </div>
+              ${tab === 'cool' ? `
+                <div class="inner-box"><canvas id="c163"></canvas></div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-between" style="margin-bottom:6px"><span>Query time q (min)</span><strong style="color:${q>8?'var(--crimson)':'var(--cyan)'}">q = ${q.toFixed(1)} min</strong></div>
+                  <input id="slQ" type="range" min="0" max="10" step="0.1" value="${q}" />
+                  <div class="flex-between" style="margin-top:10px">
+                    <label class="badge ${extrap?'badge-amber':''}" style="cursor:pointer"><input type="checkbox" id="chkExt" ${extrap?'checked':''}/> fill_value="extrapolate"</label>
+                    <button class="btn btn-crimson btn-mono" id="b3pts">Test &lt;4 pts cubic</button>
+                  </div>
+                </div>
+                ${oobErr ? `<div class="console-box shake" style="color:var(--crimson)">ValueError: A value in x_new (${q.toFixed(1)}) is above the interpolation range's maximum value (8.0).</div>` :
+                  `<div class="grid-3" style="font-family:var(--mono);font-size:11.5px;text-align:center">
+                    <div class="inner-box"><div style="color:var(--amber)">linear(q)</div><strong>${linVal.toFixed(2)} °C</strong></div>
+                    <div class="inner-box"><div style="color:var(--cyan)">cubic(q)</div><strong>${cubVal.toFixed(2)} °C</strong></div>
+                    <div class="inner-box"><div style="color:var(--emerald)">true(q)</div><strong>${trueVal.toFixed(2)} °C</strong></div>
+                  </div>`}
+                ${err3pts ? `<div class="console-box shake" style="color:var(--crimson)">ValueError: a cubic spline needs at least 4 points!</div>` : ''}
+              ` : `
+                <div class="flex-between">
+                  <div class="flex-row">
+                    <button class="btn btn-mono ${useHours?'btn-emerald':''}" id="bHrs">x = th (hours) ✓</button>
+                    <button class="btn btn-mono ${!useHours?'btn-crimson':''}" id="bMin">x = tm (minutes — 60× bug!) ✗</button>
+                  </div>
+                  <span class="badge badge-crimson">Cubic dips &lt; 0 near 1.9 h!</span>
+                </div>
+                <div class="inner-box"><canvas id="c163"></canvas></div>
+                <div class="grid-2" style="font-family:var(--mono);font-size:12px;text-align:center">
+                  <div class="inner-box"><div style="color:var(--amber)">trapezoid</div><strong>${depthTrap.toFixed(2)} mm</strong></div>
+                  <div class="inner-box"><div style="color:var(--cyan)">cubic + quad</div><strong>${(useHours ? depthCub : depthCub * 60).toFixed(2)} mm</strong></div>
+                </div>
+              `}
+            </div>
+            <div class="card stack" style="gap:12px">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='cool' ? [
+                'f_lin = interpolate.interp1d(t, T, kind="linear"' + (extrap?', fill_value="extrapolate")':')'),
+                'f_cub = interpolate.interp1d(t, T, kind="cubic"' + (extrap?', fill_value="extrapolate")':')'),
+                `print(f_lin(${q.toFixed(1)}), f_cub(${q.toFixed(1)}))`
+              ] : [
+                useHours ? 'th = tm / 60   # convert minutes -> HOURS' : '# BUG: forgot to divide tm by 60!',
+                `depth_trap = integrate.trapezoid(inten, x=${useHours?'th':'tm'})`,
+                'f_rain = interpolate.interp1d(th, inten, kind="cubic")',
+                'depth_cubic, _ = integrate.quad(f_rain, 0, 2)'
+              ], 3, (oobErr||err3pts) ? 3 : -1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t163c').onclick = () => { tab = 'cool'; err3pts = false; draw(); };
+        document.getElementById('t163r').onclick = () => { tab = 'rain'; err3pts = false; draw(); };
+        if (tab === 'cool') {
+          document.getElementById('slQ').oninput = e => { q = +e.target.value; err3pts = false; draw(); };
+          document.getElementById('chkExt').onchange = e => { extrap = e.target.checked; draw(); };
+          document.getElementById('b3pts').onclick = () => { err3pts = true; draw(); };
+        } else {
+          document.getElementById('bHrs').onclick = () => { useHours = true; draw(); };
+          document.getElementById('bMin').onclick = () => { useHours = false; draw(); };
+        }
+
+        const canvas = document.getElementById('c163');
+        startRAF(() => {
+          const { ctx, w, h } = setupCanvas(canvas, 210);
+          ctx.clearRect(0, 0, w, h);
+          const pad = 38;
+          if (tab === 'cool') {
+            const toX = v => pad + (v / 10) * (w - pad * 2);
+            const toY = v => h - 24 - ((v - 70) / 140) * (h - 40);
+            // True curve
+            ctx.strokeStyle = '#10b981'; ctx.lineWidth = 2; ctx.setLineDash([4, 4]);
+            ctx.beginPath();
+            for (let i = 0; i <= 100; i++) { const x = i * 0.1; i===0?ctx.moveTo(toX(x),toY(60+140*Math.exp(-0.2*x))):ctx.lineTo(toX(x),toY(60+140*Math.exp(-0.2*x))); }
+            ctx.stroke(); ctx.setLineDash([]);
+            // Linear
+            ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            tCool.forEach((x, i) => i===0?ctx.moveTo(toX(x),toY(TCool[i])):ctx.lineTo(toX(x),toY(TCool[i])));
+            if (extrap) ctx.lineTo(toX(10), toY(SciMath.linearInterp(tCool, TCool, 10, true)));
+            ctx.stroke();
+            // Cubic
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            const maxX = extrap ? 10 : 8;
+            for (let i = 0; i <= 100; i++) { const x = (i / 100) * maxX; i===0?ctx.moveTo(toX(x),toY(fCub(x,true))):ctx.lineTo(toX(x),toY(fCub(x,true))); }
+            ctx.stroke();
+            // Dots
+            ctx.fillStyle = '#fff';
+            tCool.forEach((x, i) => { ctx.beginPath(); ctx.arc(toX(x), toY(TCool[i]), 4, 0, Math.PI * 2); ctx.fill(); });
+            // Query line
+            ctx.strokeStyle = q > 8 ? '#f43f5e' : 'rgba(255,255,255,0.4)';
+            ctx.beginPath(); ctx.moveTo(toX(q), 14); ctx.lineTo(toX(q), h - 24); ctx.stroke();
+          } else {
+            const toX = v => pad + (v / 2) * (w - pad * 2);
+            const toY = v => h - 32 - ((v + 4) / 38) * (h - 46);
+            // Zero line
+            ctx.strokeStyle = '#64748b'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(pad, toY(0)); ctx.lineTo(w - pad, toY(0)); ctx.stroke();
+            // Cubic
+            ctx.lineWidth = 2.5;
+            for (let i = 0; i < 120; i++) {
+              const x0 = (i / 120) * 2, x1 = ((i + 1) / 120) * 2;
+              const y0 = fRain(x0, false), y1 = fRain(x1, false);
+              ctx.strokeStyle = (y0 < 0 || y1 < 0) ? '#f43f5e' : '#38bdf8';
+              ctx.beginPath(); ctx.moveTo(toX(x0), toY(y0)); ctx.lineTo(toX(x1), toY(y1)); ctx.stroke();
+            }
+            // Dots
+            ctx.fillStyle = '#fff';
+            th.forEach((x, i) => { ctx.beginPath(); ctx.arc(toX(x), toY(inten[i]), 4, 0, Math.PI * 2); ctx.fill(); });
+          }
+        });
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 17-1: SCIPY LINALG
+    // =========================================================================
+    function mount17_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'drum';
+      let mode = 'healthy'; // healthy | sideways | sing | near | matmul
+      let nudge = 0.0;
+      let solvedCircuit = false;
+
+      const A_ok = [[0.60, 0.20, 0.10], [0.30, 0.50, 0.20], [0.10, 0.30, 0.70]];
+      const A_side = [[0.60, 0.30, 0.10], [0.20, 0.50, 0.30], [0.10, 0.20, 0.70]];
+      const A_sing = [[0.60, 0.20, 0.40], [0.30, 0.50, 0.40], [0.10, 0.30, 0.20]];
+      const A_near = [[0.60, 0.20, 0.4001], [0.30, 0.50, 0.3999], [0.10, 0.30, 0.2000]];
+
+      const Ac = [[7, -2, -1], [-2, 11, -3], [-1, -3, 9]];
+      const Bc = [[24, 12, 0], [0, 0, 10], [-12, 0, -6]];
+
+      function draw() {
+        clearLoops();
+        const b = [60 + nudge, 70 - nudge, 70];
+        const curA = mode === 'sideways' ? A_side : mode === 'sing' ? A_sing : mode === 'near' ? A_near : A_ok;
+        const det = SciMath.det3(curA);
+        let m = null, errMsg = '';
+        try { m = SciMath.solveN(curA, b); } catch (e) { errMsg = e.message; }
+        const checkAm = m ? SciMath.matVec(A_ok, m) : null;
+
+        const I_cols = [0, 1, 2].map(c => SciMath.solveN(Ac, [Bc[0][c], Bc[1][c], Bc[2][c]]));
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='drum'?'btn-primary':''}" id="t171d">1. Drum-Blending Matrix Lab</button>
+                <button class="btn ${tab==='circ'?'btn-primary':''}" id="t171c">2. 3-Loop Circuit (Multi-RHS)</button>
+              </div>
+              ${tab === 'drum' ? `
+                <div class="flex-row">
+                  <button class="btn ${mode==='healthy'?'btn-emerald':''}" onclick="set171M('healthy')">Healthy A</button>
+                  <button class="btn ${mode==='sideways'?'btn-amber':''}" onclick="set171M('sideways')">Sideways A.T Bug</button>
+                  <button class="btn ${mode==='sing'?'btn-crimson':''}" onclick="set171M('sing')">Singular A_sing</button>
+                  <button class="btn ${mode==='near'?'btn-violet':''}" onclick="set171M('near')">Near-Singular</button>
+                  <button class="btn ${mode==='matmul'?'btn-primary':''}" onclick="set171M('matmul')">A @ m vs A * m</button>
+                </div>
+                ${mode === 'near' ? `
+                  <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                    <div class="flex-between"><span>Nudge target b[0], b[1] (±kg)</span><strong style="color:var(--amber)">${nudge.toFixed(2)} kg</strong></div>
+                    <input id="slNudge" type="range" min="-0.2" max="0.2" step="0.05" value="${nudge}" />
+                  </div>` : ''}
+                <div class="inner-box ${errMsg?'shake':''}" style="font-family:var(--mono);font-size:12px;border-color:${errMsg?'var(--crimson)':'var(--border-hi)'}">
+                  <div class="flex-between" style="margin-bottom:8px">
+                    <span style="color:var(--cyan)">det(A) = <strong>${det.toExponential(3)}</strong></span>
+                    <span class="badge ${errMsg?'badge-crimson':'badge-emerald'}">${errMsg ? 'Singular!' : 'Solved'}</span>
+                  </div>
+                  ${errMsg ? `<div style="color:var(--crimson)">${errMsg}</div>` :
+                    mode === 'matmul' ? `
+                      <div style="color:var(--emerald)">A @ m (row dot products): [${checkAm.map(v=>v.toFixed(2)).join(', ')}] == b ✓</div>
+                      <div style="color:var(--amber);margin-top:6px">A * m (element-wise 3×3): multiplies each col by m — NOT a vector!</div>
+                    ` : `
+                      <div>m (drum 1, 2, 3 kg): <strong style="color:${m.some(v=>v<0)?'var(--crimson)':'var(--emerald)'}">[${m.map(v=>v.toFixed(1)).join(', ')}]</strong></div>
+                      <div style="margin-top:5px;color:var(--muted)">Verify against true A: A @ m = [${checkAm.map(v=>v.toFixed(2)).join(', ')}] (wanted [${b.map(v=>v.toFixed(1)).join(', ')}])</div>
+                    `}
+                </div>
+              ` : `
+                <div class="flex-between">
+                  <span style="font-size:12px;font-family:var(--mono);color:var(--muted)">R1=4, R2=6, R3=5, R12=2, R23=3, R13=1 (Ω)</span>
+                  <button class="btn btn-primary" id="bSolveC">Solve linalg.solve(A_c, B)</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--cyan);margin-bottom:8px">3 Battery Settings (Columns of B) → 3 Current Vectors (Columns of I):</div>
+                  <div class="grid-3" style="text-align:center">
+                    ${[0, 1, 2].map(c => `<div class="inner-box" style="border-color:${solvedCircuit?'var(--emerald)':'var(--border)'}">
+                      <div style="color:var(--amber);font-weight:700">Setting ${c+1}</div>
+                      <div style="color:var(--muted);font-size:11px">V = [${Bc[0][c]}, ${Bc[1][c]}, ${Bc[2][c]}]</div>
+                      <div style="color:var(--emerald);margin-top:6px;font-weight:700">${solvedCircuit ? `I = [${I_cols[c].map(v=>v.toFixed(2)).join(', ')}] A` : 'Waiting...'}</div>
+                    </div>`).join('')}
+                  </div>
+                  <div style="color:var(--muted);font-size:11px;margin-top:8px">Note: Negative currents simply flow opposite to the assumed loop direction.</div>
+                </div>
+              `}
+            </div>
+            <div class="card stack" style="gap:12px">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='drum' ? [
+                'm = linalg.solve(A, b)',
+                'print("det:", linalg.det(A))',
+                'print("A @ m:", A @ m)   # verify!'
+              ] : [
+                'I = linalg.solve(A_c, B)  # 1 call, 3 settings!',
+                'print(np.abs(A_c @ I - B).max())  # ~0.0'
+              ], 1, errMsg ? 1 : -1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t171d').onclick = () => { tab = 'drum'; draw(); };
+        document.getElementById('t171c').onclick = () => { tab = 'circ'; draw(); };
+        window.set171M = mNew => { mode = mNew; if (mNew !== 'near') nudge = 0; draw(); };
+        const sn = document.getElementById('slNudge');
+        if (sn) sn.oninput = e => { nudge = +e.target.value; draw(); };
+        const bc = document.getElementById('bSolveC');
+        if (bc) bc.onclick = () => { solvedCircuit = true; draw(); };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 17-2: SCIPY NONLINEAR
+    // =========================================================================
+    function mount17_2() {
+      const ws = document.getElementById('ws');
+      let tab = '1d';
+      let solver1d = 'brentq'; // brentq | newton
+      let aVal = 0.0, bVal = 1.0, x0Val = 0.5;
+      let sys2d = 'hyp'; // hyp | circ | none
+      let guess2d = [1.0, 4.0];
+      let argA = 25;
+
+      const f1 = x => Math.exp(x) - 3 * x;
+
+      function draw() {
+        clearLoops();
+        let res1d = null, err1d = '';
+        if (solver1d === 'brentq') {
+          try { res1d = SciMath.brentq(f1, aVal, bVal); } catch (e) { err1d = e.message; }
+        } else {
+          res1d = SciMath.newton(f1, x0Val);
+        }
+
+        const sysMap = {
+          hyp:  { name: 'xy=6 & x+y=5', F: ([x,y]) => [x*y - 6, x + y - 5], g1: [1,4], g2: [4,1] },
+          circ: { name: 'x²+y²=1 & x=y', F: ([x,y]) => [x*x + y*y - 1, x - y], g1: [1,1], g2: [-1,-1] },
+          none: { name: 'x²+y²=1 & x+y=3 (No Sol!)', F: ([x,y]) => [x*x + y*y - 1, x + y - 3], g1: [1,1], g2: [0,2] }
+        };
+        const curSys = sysMap[sys2d];
+        const res2d = SciMath.fsolve2D(curSys.F, guess2d);
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='1d'?'btn-primary':''}" id="t1721">1. 1D Root Hunter (brentq / newton)</button>
+                <button class="btn ${tab==='2d'?'btn-primary':''}" id="t1722">2. 2D fsolve &amp; args= Dial</button>
+              </div>
+              ${tab === '1d' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${solver1d==='brentq'?'btn-emerald':''}" onclick="set172S('brentq')">brentq(f, a, b)</button>
+                  <button class="btn btn-mono ${solver1d==='newton'?'btn-amber':''}" onclick="set172S('newton')">newton(f, x0)</button>
+                  ${solver1d==='brentq'
+                    ? `<button class="btn btn-crimson btn-mono" onclick="set172AB(0,2)">Trap: [0, 2]</button><button class="btn btn-mono" onclick="set172AB(0,1)">[0, 1]</button><button class="btn btn-mono" onclick="set172AB(1,2)">[1, 2]</button>`
+                    : [0.5, 1.0, 1.1, 1.2, 2.0].map(v => `<button class="btn btn-mono ${v===1.1?'btn-crimson':''}" onclick="set172X0(${v})">x0=${v}</button>`).join('')}
+                </div>
+                <div class="inner-box"><canvas id="c172"></canvas></div>
+                ${err1d ? `<div class="console-box shake" style="color:var(--crimson)">${err1d}</div>` :
+                  `<div class="console-box" style="color:${Math.abs(f1(res1d.root))>1e-6?'var(--crimson)':'var(--emerald)'}">root = ${res1d.root.toFixed(6)}   |   residual f(root) = ${f1(res1d.root).toExponential(2)} ${Math.abs(f1(res1d.root))>1e-6?'⚠ NOT A ROOT (flat spot)!':'✓'}</div>`}
+              ` : `
+                <div class="flex-row">
+                  ${Object.entries(sysMap).map(([k,v]) => `<button class="btn ${sys2d===k?'btn-primary':''}" onclick="set172Sys('${k}')">${v.name}</button>`).join('')}
+                  <button class="btn btn-amber btn-mono" onclick="set172G(1)">Guess 1: [${curSys.g1}]</button>
+                  <button class="btn btn-cyan btn-mono" onclick="set172G(2)">Guess 2: [${curSys.g2}]</button>
+                </div>
+                <div class="console-box" style="color:${res2d.ier===1?'var(--emerald)':'var(--crimson)'}">sol = [${res2d.sol.map(v=>v.toFixed(4)).join(', ')}]   |   ier = ${res2d.ier} (${res2d.ier===1?'converged ✓':'FAILED ✗'})\nresiduals F(sol) = [${res2d.res.map(v=>v.toFixed(4)).join(', ')}]</div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-between"><span>args=(a,) dial for x² - a = 0</span><strong style="color:var(--cyan)">a = ${argA} → root = ${Math.sqrt(argA).toFixed(4)}</strong></div>
+                  <input id="slArgA" type="range" min="2" max="100" value="${argA}" />
+                </div>
+              `}
+            </div>
+            <div class="card stack" style="gap:12px">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='1d' ? [
+                'def f(x): return np.exp(x) - 3 * x',
+                solver1d==='brentq' ? `root = optimize.brentq(f, ${aVal}, ${bVal})` : `root = optimize.newton(f, ${x0Val})`,
+                'print(f"residual: {f(root):.1e}")  # ALWAYS check!'
+              ] : [
+                `sol, info, ier, msg = optimize.fsolve(F, x0=${JSON.stringify(guess2d)}, full_output=True)`,
+                'print("ier:", ier, "res:", F(sol))',
+                `optimize.brentq(lambda x, a: x**2 - a, 0, 10, args=(${argA},))`
+              ], 2, err1d ? 2 : -1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t1721').onclick = () => { tab = '1d'; draw(); };
+        document.getElementById('t1722').onclick = () => { tab = '2d'; draw(); };
+        window.set172S = s => { solver1d = s; draw(); };
+        window.set172AB = (a, b) => { aVal = a; bVal = b; draw(); };
+        window.set172X0 = v => { x0Val = v; draw(); };
+        window.set172Sys = k => { sys2d = k; guess2d = sysMap[k].g1; draw(); };
+        window.set172G = n => { guess2d = n === 1 ? curSys.g1 : curSys.g2; draw(); };
+        const sa = document.getElementById('slArgA');
+        if (sa) sa.oninput = e => { argA = +e.target.value; draw(); };
+
+        if (tab === '1d') {
+          const canvas = document.getElementById('c172');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 200);
+            ctx.clearRect(0, 0, w, h);
+            const pad = 34;
+            const toX = x => pad + ((x + 0.2) / 2.6) * (w - pad * 2);
+            const toY = y => h - 24 - ((y + 0.8) / 3.2) * (h - 38);
+            ctx.strokeStyle = '#475569'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(pad, toY(0)); ctx.lineTo(w - pad, toY(0)); ctx.stroke();
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let i = 0; i <= 100; i++) { const x = -0.2 + (i / 100) * 2.6; i===0?ctx.moveTo(toX(x),toY(f1(x))):ctx.lineTo(toX(x),toY(f1(x))); }
+            ctx.stroke();
+            if (solver1d === 'brentq') {
+              ctx.fillStyle = err1d ? 'rgba(244,63,94,0.16)' : 'rgba(16,185,129,0.16)';
+              ctx.fillRect(toX(aVal), 14, toX(bVal) - toX(aVal), h - 38);
+            }
+            if (res1d && !err1d) {
+              ctx.fillStyle = Math.abs(f1(res1d.root)) > 1e-6 ? '#f43f5e' : '#10b981';
+              ctx.beginPath(); ctx.arc(toX(res1d.root), toY(f1(res1d.root)), 6, 0, Math.PI * 2); ctx.fill();
+            }
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 17-3: SCIPY STATS
+    // =========================================================================
+    function mount17_3() {
+      const ws = document.getElementById('ws');
+      let tab = 'norm'; // desc | norm | ttest | linreg
+      let addFlaw = false;
+      let loc = 10.00, scale = 0.05, sLo = 9.90, sHi = 10.10, simMax = null;
+      let noiseSd = 0.5, welch = false;
+      let xNew = 7.5;
+
+      const coupons = [502, 497, 510, 488, 505, 493, 515, 499, 507, 501, 495, 509, 498, 504];
+      const spX = [0,1,2,3,4,5,6,7,8,9,10];
+      const spY = spX.map((x, i) => 2.5 * x + 1.0 + SciMath.normRvs(0, 0.8, 11, 5)[i]);
+      const spFit = SciMath.linregress(spX, spY);
+
+      function draw() {
+        clearLoops();
+        const cData = addFlaw ? [...coupons, 412] : coupons;
+        const dC = SciMath.describe(cData);
+        const pIn = SciMath.normCdf(sHi, loc, scale) - SciMath.normCdf(sLo, loc, scale);
+        const pdfPeak = SciMath.normPdf(loc, loc, scale);
+        const ppf99 = SciMath.normPpf(0.99, loc, scale);
+        const ppf500 = SciMath.normPpf(1 - 1 / 500, loc, scale);
+
+        const gA = SciMath.normRvs(50.0, noiseSd, 10, 11);
+        const gB = SciMath.normRvs(51.0, welch ? noiseSd * 3 : noiseSd, 10, 12);
+        const tt = SciMath.ttestInd(gA, gB, !welch);
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='desc'?'btn-primary':''}" id="t173d">1. describe (Coupons)</button>
+                <button class="btn ${tab==='norm'?'btn-primary':''}" id="t173n">2. Normal Crowd (pdf/cdf/ppf)</button>
+                <button class="btn ${tab==='ttest'?'btn-primary':''}" id="t173t">3. ttest_ind</button>
+                <button class="btn ${tab==='linreg'?'btn-primary':''}" id="t173l">4. linregress (Spring)</button>
+              </div>
+              ${tab === 'desc' ? `
+                <div class="flex-between">
+                  <span style="font-size:12px;color:var(--muted)">14 tensile coupons (MPa)</span>
+                  <button class="btn ${addFlaw?'btn-crimson':'btn-amber'}" id="bFlaw">${addFlaw ? '✓ Flawed Coupon (412 MPa) Added' : '+ Add Flawed Coupon (412 MPa)'}</button>
+                </div>
+                <div class="grid-4" style="font-family:var(--mono);font-size:12px;text-align:center">
+                  <div class="inner-box"><div style="color:var(--muted)">nobs</div><strong>${dC.nobs}</strong></div>
+                  <div class="inner-box"><div style="color:var(--muted)">mean ± std</div><strong>${dC.mean.toFixed(1)} ± ${dC.std.toFixed(1)}</strong></div>
+                  <div class="inner-box" style="border-color:${addFlaw?'var(--crimson)':'var(--border)'}"><div style="color:var(--muted)">skewness</div><strong style="color:${addFlaw?'var(--crimson)':'var(--emerald)'}">${dC.skewness.toFixed(2)}</strong></div>
+                  <div class="inner-box" style="border-color:${addFlaw?'var(--crimson)':'var(--border)'}"><div style="color:var(--muted)">kurtosis</div><strong style="color:${addFlaw?'var(--crimson)':'var(--emerald)'}">${dC.kurtosis.toFixed(2)}</strong></div>
+                </div>
+              ` : tab === 'norm' ? `
+                <div class="inner-box"><canvas id="c173n"></canvas></div>
+                <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:11.5px">
+                  <div><div class="flex-between"><span>scale (std)</span><strong>${scale.toFixed(3)} mm</strong></div><input id="slSc" type="range" min="0.02" max="0.12" step="0.005" value="${scale}" /></div>
+                  <div class="flex-row" style="justify-content:flex-end"><button class="btn btn-emerald" id="bSim500">Simulate 500 Bolts (rvs)</button></div>
+                </div>
+                <div class="grid-3" style="font-family:var(--mono);font-size:11.5px;text-align:center">
+                  <div class="inner-box"><div style="color:var(--amber)">pdf(mean) &gt; 1!</div><strong>${pdfPeak.toFixed(2)} /mm</strong></div>
+                  <div class="inner-box"><div style="color:var(--emerald)">Within Spec</div><strong>${(pIn*100).toFixed(2)}%</strong></div>
+                  <div class="inner-box"><div style="color:var(--cyan)">ppf(0.99) / max500</div><strong>${ppf99.toFixed(3)} / ${simMax?simMax.toFixed(3):ppf500.toFixed(3)}</strong></div>
+                </div>
+              ` : tab === 'ttest' ? `
+                <div class="flex-between inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="flex:1;margin-right:16px"><div class="flex-between"><span>Noise std (true gap = 1.0 µm)</span><strong>${noiseSd.toFixed(1)}</strong></div><input id="slNoise" type="range" min="0.5" max="3.0" step="0.5" value="${noiseSd}" /></div>
+                  <label class="badge ${welch?'badge-violet':''}" style="cursor:pointer"><input type="checkbox" id="chkWelch" ${welch?'checked':''}/> Welch (equal_var=False)</label>
+                </div>
+                <div class="console-box" style="color:${tt.p<0.05?'var(--emerald)':'var(--amber)'}">observed gap = ${tt.diff.toFixed(3)} µm   |   t = ${tt.t.toFixed(3)}   |   p = ${tt.p.toFixed(4)} ${tt.p<0.05?'(significant!)':'(swamped by noise)'}</div>
+              ` : `
+                <div class="inner-box"><canvas id="c173l"></canvas></div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-between"><span>Predict force at x_new (mm)</span><strong style="color:var(--emerald)">${xNew.toFixed(1)} mm → ${(spFit.slope*xNew+spFit.intercept).toFixed(2)} N</strong></div>
+                  <input id="slXnew" type="range" min="0" max="10" step="0.5" value="${xNew}" />
+                </div>
+              `}
+            </div>
+            <div class="card stack" style="gap:12px">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='norm' ? [
+                `bolt = stats.norm(loc=${loc.toFixed(2)}, scale=${scale.toFixed(3)})`,
+                `p_in = bolt.cdf(${sHi}) - bolt.cdf(${sLo})  # ${(pIn*100).toFixed(2)}%`,
+                `bolt.ppf(0.99)   # ${ppf99.toFixed(4)} mm`
+              ] : tab==='linreg' ? [
+                'res = stats.linregress(x, y)',
+                `# slope=${spFit.slope.toFixed(3)} ± ${(2*spFit.stderr).toFixed(3)}, r²=${spFit.r2.toFixed(3)}`
+              ] : [
+                tab==='desc' ? 'd = stats.describe(data)' : `t, p = stats.ttest_ind(a, b, equal_var=${welch?'False':'True'})`
+              ], 1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t173d').onclick = () => { tab = 'desc'; draw(); };
+        document.getElementById('t173n').onclick = () => { tab = 'norm'; draw(); };
+        document.getElementById('t173t').onclick = () => { tab = 'ttest'; draw(); };
+        document.getElementById('t173l').onclick = () => { tab = 'linreg'; draw(); };
+        const bf = document.getElementById('bFlaw'); if (bf) bf.onclick = () => { addFlaw = !addFlaw; draw(); };
+        const sc = document.getElementById('slSc'); if (sc) sc.oninput = e => { scale = +e.target.value; draw(); };
+        const bs = document.getElementById('bSim500'); if (bs) bs.onclick = () => { simMax = Math.max(...SciMath.normRvs(loc, scale, 500, Math.floor(Math.random()*9999))); draw(); };
+        const sn = document.getElementById('slNoise'); if (sn) sn.oninput = e => { noiseSd = +e.target.value; draw(); };
+        const cw = document.getElementById('chkWelch'); if (cw) cw.onchange = e => { welch = e.target.checked; draw(); };
+        const sx = document.getElementById('slXnew'); if (sx) sx.oninput = e => { xNew = +e.target.value; draw(); };
+
+        if (tab === 'norm') {
+          const canvas = document.getElementById('c173n');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 180);
+            ctx.clearRect(0, 0, w, h);
+            const pad = 28, toX = v => pad + ((v - 9.75) / 0.5) * (w - pad * 2);
+            const maxP = SciMath.normPdf(loc, loc, scale) * 1.15;
+            const toY = v => h - 22 - (v / maxP) * (h - 34);
+            // Shaded in-spec
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+            ctx.beginPath(); ctx.moveTo(toX(sLo), toY(0));
+            for (let i = 0; i <= 50; i++) { const x = sLo + (i / 50) * (sHi - sLo); ctx.lineTo(toX(x), toY(SciMath.normPdf(x, loc, scale))); }
+            ctx.lineTo(toX(sHi), toY(0)); ctx.closePath(); ctx.fill();
+            // PDF curve
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let i = 0; i <= 100; i++) { const x = 9.75 + (i / 100) * 0.5; i===0?ctx.moveTo(toX(x),toY(SciMath.normPdf(x,loc,scale))):ctx.lineTo(toX(x),toY(SciMath.normPdf(x,loc,scale))); }
+            ctx.stroke();
+          });
+        } else if (tab === 'linreg') {
+          const canvas = document.getElementById('c173l');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 180);
+            ctx.clearRect(0, 0, w, h);
+            const pad = 32, toX = x => pad + (x / 10) * (w - pad * 2), toY = y => h - 22 - (y / 30) * (h - 34);
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+            ctx.beginPath(); ctx.moveTo(toX(0), toY(spFit.intercept)); ctx.lineTo(toX(10), toY(spFit.slope * 10 + spFit.intercept)); ctx.stroke();
+            ctx.fillStyle = '#fff';
+            spX.forEach((x, i) => { ctx.beginPath(); ctx.arc(toX(x), toY(spY[i]), 4, 0, Math.PI * 2); ctx.fill(); });
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 17-4: LECTURE 17 CAPSTONE WORKBENCH (4 TABS)
+    // =========================================================================
+    function mount17_4() {
+      const ws = document.getElementById('ws');
+      let tab = 'pump'; // pump | co2 | traps | lathe
+      let hShut = 48, hStat = 12;
+      let pBar = 50;
+      let bonfHits = null;
+      let latheStep = 3;
+
+      function draw() {
+        clearLoops();
+        const pumpF = ([Q, H]) => [H - (hShut - 0.35 * Q - 0.9 * Q * Q), H - (hStat + 0.5 * Q * Q)];
+        const op = SciMath.fsolve2D(pumpF, [3.0, 20.0]);
+
+        // CO2 van der Waals at T = 350 K
+        const R = 0.083145, aV = 3.658, bV = 0.04286, T = 350.0;
+        const vdw = V => R * T / (V - bV) - aV / (V * V) - pBar;
+        const vReal = SciMath.brentq(vdw, 0.06, 100).root;
+        const vIdeal = R * T / pBar;
+        const devPct = 100 * (vReal / vIdeal - 1);
+
+        ws.innerHTML = `
+          <div class="card stack" style="gap:16px">
+            <div class="flex-row">
+              <button class="btn ${tab==='pump'?'btn-primary':''}" onclick="set174T('pump')">1. Pump &amp; Pipe Operating Point</button>
+              <button class="btn ${tab==='co2'?'btn-primary':''}" onclick="set174T('co2')">2. Real Gas CO2 (van der Waals)</button>
+              <button class="btn ${tab==='traps'?'btn-primary':''}" onclick="set174T('traps')">3. Statistical Traps (r² &amp; Bonferroni)</button>
+              <button class="btn ${tab==='lathe'?'btn-primary':''}" onclick="set174T('lathe')">4. Two-Lathe Investigation</button>
+            </div>
+            ${tab === 'pump' ? `
+              <div class="inner-box"><canvas id="c174"></canvas></div>
+              <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:12px">
+                <div><div class="flex-between"><span>Pump shutoff head (m)</span><strong>${hShut} m</strong></div><input id="slSh" type="range" min="30" max="65" value="${hShut}" /></div>
+                <div><div class="flex-between"><span>System static head (m)</span><strong>${hStat} m</strong></div><input id="slSt" type="range" min="4" max="25" value="${hStat}" /></div>
+              </div>
+              <div class="console-box">fsolve operating point: Q = ${op.sol[0].toFixed(3)} L/s,  H = ${op.sol[1].toFixed(2)} m  (ier=${op.ier} ✓)</div>
+            ` : tab === 'co2' ? `
+              <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                <div class="flex-between"><span>Pressure P (bar) at T = 350 K</span><strong style="color:var(--cyan)">${pBar} bar</strong></div>
+                <input id="slP" type="range" min="1" max="100" value="${pBar}" />
+              </div>
+              <div class="grid-3" style="font-family:var(--mono);font-size:12px;text-align:center">
+                <div class="inner-box"><div style="color:var(--emerald)">V_real (van der Waals)</div><strong>${vReal.toFixed(4)} L/mol</strong></div>
+                <div class="inner-box"><div style="color:var(--amber)">V_ideal (RT/P)</div><strong>${vIdeal.toFixed(4)} L/mol</strong></div>
+                <div class="inner-box"><div style="color:var(--crimson)">Real vs Ideal</div><strong>${devPct.toFixed(1)}%</strong></div>
+              </div>
+            ` : tab === 'traps' ? `
+              <div class="grid-2">
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--amber);font-weight:700;margin-bottom:6px">Trap A: y = x² Linear Fit (r² = 0.931!)</div>
+                  <div style="color:var(--muted)">Even with r² = 0.931, the residuals form a clear U-shape (+15, -10, +15) proving the data is curved!</div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-between" style="margin-bottom:8px"><span style="color:var(--crimson);font-weight:700">Trap B: 200 Null t-Tests</span><button class="btn btn-primary" id="b200">Run 200 Tests</button></div>
+                  <div>${bonfHits ? `False alarms at p&lt;0.05: <strong style="color:var(--crimson)">${bonfHits.raw} / 200</strong> · Bonferroni (0.05/200): <strong style="color:var(--emerald)">${bonfHits.bonf} / 200</strong>` : 'Click "Run 200 Tests" to simulate pure noise!'}</div>
+                </div>
+              </div>
+            ` : `
+              <div class="flex-row">
+                ${['1. describe','2. ttest_ind','3. norm (4.2% OOS)','4. linregress Drift'].map((lbl,i) =>
+                  `<button class="btn ${latheStep===i?'btn-primary':''}" onclick="setLathe(${i})">${lbl}</button>`
+                ).join('')}
+              </div>
+              <div class="console-box">${
+                latheStep===0 ? 'lathe A: mean=24.999 mm, std=0.015\nlathe B: mean=25.024 mm, std=0.015 (max=25.054 > 25.05 spec!)' :
+                latheStep===1 ? 'ttest_ind(lathe_a, lathe_b): gap = +0.025 mm, t = -6.2, p < 0.0001' :
+                latheStep===2 ? 'Normal model on lathe B predicts ~4.2% of shafts out of spec (high side).' :
+                'linregress(part_no, lathe_b): slope = +0.066 mm / 1000 parts (r² = 0.59, p < 1e-6)\nConclusion: The bell curve is MOVING due to tool wear! Always plot first!'
+              }</div>
+            `}
+          </div>`;
+
+        window.set174T = t => { tab = t; draw(); };
+        window.setLathe = i => { latheStep = i; draw(); };
+        const s1 = document.getElementById('slSh'), s2 = document.getElementById('slSt');
+        if (s1) s1.oninput = e => { hShut = +e.target.value; draw(); };
+        if (s2) s2.oninput = e => { hStat = +e.target.value; draw(); };
+        const sp = document.getElementById('slP');
+        if (sp) sp.oninput = e => { pBar = +e.target.value; draw(); };
+        const b2 = document.getElementById('b200');
+        if (b2) b2.onclick = () => {
+          let raw = 0, bonf = 0;
+          for (let k = 0; k < 200; k++) {
+            const a = SciMath.normRvs(50, 2, 10, 1000 + k), b = SciMath.normRvs(50, 2, 10, 5000 + k);
+            const p = SciMath.ttestInd(a, b).p;
+            if (p < 0.05) raw++;
+            if (p < 0.05 / 200) bonf++;
+          }
+          bonfHits = { raw, bonf }; draw();
+        };
+
+        if (tab === 'pump') {
+          const canvas = document.getElementById('c174');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 200);
+            ctx.clearRect(0, 0, w, h);
+            const pad = 34, toX = q => pad + (q / 8) * (w - pad * 2), toY = v => h - 22 - (v / 70) * (h - 34);
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.5;
+            ctx.beginPath();
+            for (let i = 0; i <= 80; i++) { const q = i * 0.1; i===0?ctx.moveTo(toX(q),toY(hShut-0.35*q-0.9*q*q)):ctx.lineTo(toX(q),toY(hShut-0.35*q-0.9*q*q)); }
+            ctx.stroke();
+            ctx.strokeStyle = '#f59e0b';
+            ctx.beginPath();
+            for (let i = 0; i <= 80; i++) { const q = i * 0.1; i===0?ctx.moveTo(toX(q),toY(hStat+0.5*q*q)):ctx.lineTo(toX(q),toY(hStat+0.5*q*q)); }
+            ctx.stroke();
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath(); ctx.arc(toX(op.sol[0]), toY(op.sol[1]), 6.5, 0, Math.PI * 2); ctx.fill();
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 5. INIT
+    // =========================================================================
+    window.addEventListener('load', () => {
+      renderSidebar();
+      updateProgress();
+      selectMod('16-1');
+    });
+  </script>
+
+<!-- Back to Course Hub button -->
+<style>
+  .hub-back-btn {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 9999;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 8px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transition: background 0.15s, transform 0.15s;
+  }
+  .hub-back-btn:hover {
+    background: rgba(30, 41, 59, 0.98);
+    color: #7dd3fc;
+    transform: translateY(-1px);
+  }
+</style>
+<a href="index.html" class="hub-back-btn" title="Return to Engineering 10 Course Hub">← Course Hub</a>
+
+</body>
+</html>

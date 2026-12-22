@@ -1,0 +1,1236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering 10: Python Animated Lab — Lectures 12.4–13 (Matplotlib Subplots &amp; Saving)</title>
+  <style>
+    :root {
+      --bg: #0b1220;
+      --surface: #131c31;
+      --card: #0f172a;
+      --border: #1e293b;
+      --border-hi: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #38bdf8;
+      --emerald: #34d399;
+      --amber: #fbbf24;
+      --rose: #f43f5e;
+      --violet: #a78bfa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+      background-size: 32px 32px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 4px; }
+
+    /* Shell */
+    .app-shell { display: flex; min-height: 100vh; }
+    .mobile-bar {
+      display: none;
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 18, 32, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      align-items: center; justify-content: space-between;
+    }
+    .sidebar-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.65); z-index: 45;
+    }
+    .sidebar {
+      width: 292px; flex-shrink: 0;
+      background: rgba(15, 23, 42, 0.98);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh;
+      z-index: 50; transition: transform 0.2s ease;
+    }
+    .sidebar-head { padding: 18px 18px 14px; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 38px; height: 38px; border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #34d399);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-weight: 800; color: #0b1220; font-size: 13px;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.28);
+    }
+    .brand h1 { font-size: 14px; font-weight: 800; color: #fff; }
+    .brand p { font-size: 11px; color: var(--cyan); font-family: var(--mono); }
+    .prog-wrap { margin-top: 12px; }
+    .prog-row { display: flex; justify-content: space-between; font-size: 11px; font-family: var(--mono); margin-bottom: 5px; }
+    .prog-track { height: 7px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--emerald)); transition: width 0.4s ease; }
+
+    .sidebar-nav { flex: 1; overflow-y: auto; padding: 12px; }
+    .nav-group { margin-bottom: 14px; }
+    .nav-group-title {
+      font-size: 10px; font-family: var(--mono); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim);
+      padding: 0 8px 6px;
+    }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent;
+      border: 1px solid transparent; border-radius: 10px;
+      padding: 10px 10px; margin-bottom: 5px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      color: var(--text); transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: rgba(30, 41, 59, 0.7); }
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.45);
+      color: #bae6fd;
+    }
+    .nav-btn .t { font-size: 12.5px; font-weight: 600; }
+    .nav-btn .f { font-size: 10px; font-family: var(--mono); color: var(--dim); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-hi); flex-shrink: 0; }
+    .dot.active { background: var(--cyan); }
+    .check-badge {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(52, 211, 153, 0.22); color: var(--emerald);
+      font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    .main-stage { flex: 1; min-width: 0; padding: 24px; max-width: 1340px; margin: 0 auto; width: 100%; }
+    .stack { display: flex; flex-direction: column; gap: 18px; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 16px; padding: 18px 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.3);
+    }
+    .inner-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
+    }
+    .split-grid { display: grid; grid-template-columns: 7fr 5fr; gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .flex-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .flex-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+    /* Typography & Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 99px; font-size: 11px; font-family: var(--mono); font-weight: 600;
+      border: 1px solid var(--border-hi); background: rgba(30, 41, 59, 0.75); color: var(--text);
+    }
+    .badge-cyan { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.4); color: var(--cyan); }
+    .badge-amber { background: rgba(251, 191, 36, 0.14); border-color: rgba(251, 191, 36, 0.4); color: var(--amber); }
+    .badge-emerald { background: rgba(52, 211, 153, 0.14); border-color: rgba(52, 211, 153, 0.4); color: var(--emerald); }
+    .badge-rose { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.4); color: var(--rose); }
+    .badge-violet { background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.4); color: var(--violet); }
+
+    h2.mod-title { font-size: 21px; font-weight: 800; color: #fff; margin: 6px 0 10px; }
+    .sec-label { font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--cyan); font-weight: 700; margin-bottom: 10px; }
+
+    /* Buttons & Inputs */
+    .btn {
+      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border-hi); background: #1a2742; color: var(--text);
+      cursor: pointer; transition: all 0.15s ease; font-family: var(--sans);
+    }
+    .btn:hover { background: #243558; }
+    .btn-mono { font-family: var(--mono); }
+    .btn-primary { background: var(--cyan); color: #082f49; border-color: var(--cyan); font-weight: 700; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-amber { background: rgba(251, 191, 36, 0.18); color: #fde68a; border-color: rgba(251, 191, 36, 0.45); }
+    .btn-emerald { background: rgba(52, 211, 153, 0.18); color: #6ee7b7; border-color: rgba(52, 211, 153, 0.45); }
+    .btn-rose { background: rgba(244, 63, 94, 0.18); color: #fda4af; border-color: rgba(244, 63, 94, 0.45); }
+    .btn-violet { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.45); }
+
+    input[type="text"], input[type="number"], select {
+      background: var(--bg); border: 1px solid var(--border-hi); color: #fff;
+      border-radius: 8px; padding: 7px 10px; font-family: var(--mono); font-size: 13px;
+      outline: none; width: 100%;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--cyan); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+
+    /* Code Panel */
+    .code-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 0; overflow-x: auto;
+      font-family: var(--mono); font-size: 12px; line-height: 1.65;
+    }
+    .code-line {
+      display: flex; gap: 12px; padding: 1px 12px;
+      border-left: 3px solid transparent; transition: background 0.18s;
+    }
+    .code-line.active { background: rgba(56, 189, 248, 0.14); border-left-color: var(--cyan); }
+    .code-line.err { background: rgba(244, 63, 94, 0.18); border-left-color: var(--rose); }
+    .ln { color: #475569; width: 20px; text-align: right; user-select: none; flex-shrink: 0; }
+    .kw { color: #c084fc; font-weight: 600; }
+    .fn { color: #7dd3fc; }
+    .str { color: #6ee7b7; }
+    .num { color: #fde68a; }
+    .cmt { color: #64748b; font-style: italic; }
+
+    /* Self-Check */
+    .self-check code {
+      font-family: var(--mono); font-size: 12px; background: rgba(15, 23, 42, 0.85);
+      padding: 1px 5px; border-radius: 4px; color: #7dd3fc;
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.38s ease; }
+
+    canvas { display: block; width: 100%; border-radius: 10px; }
+
+    @media (max-width: 1060px) {
+      .split-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 860px) {
+      .mobile-bar { display: flex; }
+      .sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-backdrop.open { display: block; }
+      .main-stage { padding: 14px; }
+      .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Mobile Header -->
+  <header class="mobile-bar">
+    <div class="flex-row">
+      <button id="menuBtn" class="btn btn-mono" aria-label="Menu">☰</button>
+      <div>
+        <div style="font-size:13px;font-weight:800;color:#fff">ENG 10 · Lectures 12.4–13</div>
+        <div id="mobTopic" style="font-size:11px;font-family:var(--mono);color:var(--muted)">12-4-if-time</div>
+      </div>
+    </div>
+    <span id="mobProg" class="badge badge-emerald">0/4</span>
+  </header>
+
+  <div class="app-shell">
+    <div id="backdrop" class="sidebar-backdrop"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-head">
+        <div class="brand">
+          <div class="brand-icon">plt</div>
+          <div>
+            <h1>Engineering 10</h1>
+            <p>Lectures 12.4–13 · Subplots</p>
+          </div>
+        </div>
+        <p style="font-size:11px;color:var(--muted);margin-top:8px">Spring 2027 · George Witmer</p>
+        <div class="prog-wrap">
+          <div class="prog-row">
+            <span style="color:var(--muted)">Lab Mastery</span>
+            <span id="progText" style="color:var(--emerald);font-weight:700">0 / 4 Solved</span>
+          </div>
+          <div class="prog-track"><div id="progFill" class="prog-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+      <nav id="sidebarNav" class="sidebar-nav"></nav>
+      <div style="padding:12px 16px;border-top:1px solid var(--border);font-size:11px;font-family:var(--mono);color:var(--dim);display:flex;justify-content:space-between;">
+        <span>Offline-Ready</span>
+        <span style="color:var(--cyan)">60fps Canvas</span>
+      </div>
+    </aside>
+
+    <!-- Main Stage -->
+    <main class="main-stage">
+      <div id="stage" class="stack"></div>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CORE STATE & UTILITIES
+    // =========================================================================
+    const app = {
+      currentId: '12-4',
+      done: JSON.parse(localStorage.getItem('eng10_l12_4_13_done') || '{}'),
+      rafs: [],
+      timers: []
+    };
+
+    function clearLoops() {
+      app.rafs.forEach(id => cancelAnimationFrame(id));
+      app.rafs = [];
+      app.timers.forEach(id => clearInterval(id));
+      app.timers = [];
+    }
+
+    function startRAF(fn) {
+      let alive = true;
+      function tick(ts) {
+        if (!alive) return;
+        fn(ts);
+        app.rafs.push(requestAnimationFrame(tick));
+      }
+      app.rafs.push(requestAnimationFrame(tick));
+      return () => { alive = false; };
+    }
+
+    function setupCanvas(canvas, h = 250) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(280, canvas.parentElement.getBoundingClientRect().width - 2);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.height = h + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function hlPy(line) {
+      const esc = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const idx = esc.indexOf('#');
+      let c = idx >= 0 ? esc.slice(0, idx) : esc;
+      const cmt = idx >= 0 ? `<span class="cmt">${esc.slice(idx)}</span>` : '';
+      c = c.replace(/(f?"[^"]*"|f?'[^']*')/g, '<span class="str">$1</span>');
+      c = c.replace(/\b(def|return|import|from|for|in|not|if|else|elif|as|try|except|None|True|False|and|or|is)\b/g, '<span class="kw">$1</span>');
+      c = c.replace(/\b(print|len|range|zip|enumerate|array|arange|linspace|sin|cos|plot|scatter|bar|title|xlabel|ylabel|legend|grid|show|axhline|subplots|set_title|set_xlabel|set_ylabel|set_ylim|suptitle|tight_layout|savefig|gca|max|text)\b(?=\()/g, '<span class="fn">$1</span>');
+      c = c.replace(/\b(\d+\.?\d*)\b/g, '<span class="num">$1</span>');
+      return c + cmt;
+    }
+
+    function renderCode(lines, activeLines = [], errLine = -1) {
+      const actSet = new Set(Array.isArray(activeLines) ? activeLines : [activeLines]);
+      return lines.map((l, i) => {
+        const n = i + 1;
+        const cls = n === errLine ? 'code-line err' : (actSet.has(n) ? 'code-line active' : 'code-line');
+        return `<div class="${cls}" data-ln="${n}"><span class="ln">${n}</span><span style="white-space:pre">${hlPy(l)}</span></div>`;
+      }).join('');
+    }
+
+    function markDone(id) {
+      app.done[id] = true;
+      localStorage.setItem('eng10_l12_4_13_done', JSON.stringify(app.done));
+      renderSidebar();
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const n = Object.keys(app.done).length;
+      document.getElementById('progText').textContent = `${n} / ${MODULES.length} Solved`;
+      document.getElementById('progFill').style.width = `${(n / MODULES.length) * 100}%`;
+      document.getElementById('mobProg').textContent = `${n}/${MODULES.length}`;
+    }
+
+    // =========================================================================
+    // 4 MODULE DEFINITIONS
+    // =========================================================================
+    const MODULES = [
+      {
+        id: '12-4', group: 'Lecture 12 · Capstone', file: '12-4-if-time.ipynb', short: 'Calibrated Run & Spec Band',
+        title: 'Calibrated Sensor Run with Spec Band',
+        objectives: ['Combine line + scatter + axhline layers', 'Boolean mask highlighting (cal < low) | (cal > high)', 'Control layer stacking with zorder=3'],
+        check: {
+          title: 'Self-Check: Spec Band & zorder',
+          prompt: '1) For the default spec band <code>[22.0, 23.5]</code>, how many readings in <code>cal</code> are out of spec?<br>2) What does setting <code>zorder=3</code> on <code>plt.scatter</code> do?',
+          fields: [
+            { id: 'cnt', label: 'Out-of-spec count', placeholder: 'int', expected: 3 },
+            { id: 'zord', label: 'zorder=3 draws dots (on top / underneath)', placeholder: 'on top', expectedAny: ['on top', 'top', 'above', 'in front'] }
+          ],
+          steps: [
+            'The readings outside <code>[22.0, 23.5]</code> are <code>24.34</code> (t=3), <code>21.95</code> (t=7), and <code>23.60</code> (t=8) → <strong>3</strong> points.',
+            'Lines default to <code>zorder=2</code>, so <code>zorder=3</code> draws the red scatter dots <strong>on top</strong> of the blue line.'
+          ]
+        }
+      },
+      {
+        id: '13-1', group: 'Lecture 13 · Subplots', file: '13-1-matplotlib-subplots.ipynb', short: 'pyplot vs OO & Axes Array',
+        title: 'Subplots: pyplot vs Object-Oriented, and the Axes Array',
+        objectives: ['Remote control (plt.) vs Name tag (ax.)', 'plt.subplots(rows, cols) return shapes', 'axes[r, c] indexing & axes.flat reading order'],
+        check: {
+          title: 'Self-Check: Subplots Shape & axes.flat',
+          prompt: '1) What is the <code>.shape</code> of <code>axes</code> returned by <code>plt.subplots(3, 2)</code>?<br>2) In a <code>(3, 2)</code> grid, which subplot does <code>axes.flat</code> visit 3rd (index 2)? (e.g. <code>axes[1, 0]</code>)',
+          fields: [
+            { id: 'sh', label: 'axes.shape for (3, 2)', placeholder: '(3, 2)', expectedAny: ['(3,2)', '(3, 2)', '3,2', '3, 2'] },
+            { id: 'vis', label: '3rd visit (index 2)', placeholder: 'axes[1, 0]', expectedAny: ['axes[1,0]', 'axes[1, 0]', '[1,0]', '[1, 0]', '(1,0)', '(1, 0)'] }
+          ],
+          steps: [
+            '<code>plt.subplots(3, 2)</code> returns a 2-D NumPy array of Axes with shape <strong>(3, 2)</strong> (3 rows, 2 columns).',
+            '<code>axes.flat</code> walks left-to-right, top-to-bottom: visit #0 is <code>[0, 0]</code>, visit #1 is <code>[0, 1]</code>, and visit #2 (3rd) is <strong>axes[1, 0]</strong>.'
+          ]
+        }
+      },
+      {
+        id: '13-2', group: 'Lecture 13 · Subplots', file: '13-2-matplotlib-grids.ipynb', short: 'Grids, sharey & tight_layout',
+        title: 'Filling a Grid of Plots, Sharing Axes, and Tidying Up',
+        objectives: ['zip(axes.flat, names, data) loop pattern', 'Outer labels via axes[-1, :] and axes[:, 0]', 'sharey=True, fig.suptitle & fig.tight_layout()'],
+        check: {
+          title: 'Self-Check: Outer Labels & Shared Axes',
+          prompt: '1) Which 2-D slice of <code>axes</code> selects the <strong>bottom row</strong> of subplots (for x-labels)?<br>2) True or False: You should use <code>sharey=True</code> when one panel measures pressure (bar) and the next measures temperature (°C).',
+          fields: [
+            { id: 'sl', label: 'Bottom row slice', placeholder: 'axes[-1, :]', expectedAny: ['axes[-1,:]', 'axes[-1, :]', 'axes[-1]'] },
+            { id: 'tf', label: 'True or False?', placeholder: 'False', expectedStr: 'False' }
+          ],
+          steps: [
+            '<code>axes[-1, :]</code> picks the last row (<code>-1</code>) and every column (<code>:</code>).',
+            '<strong>False</strong> — only share an axis when panels measure the same quantity in the same units.'
+          ]
+        }
+      },
+      {
+        id: '13-3', group: 'Lecture 13 · Saving & Capstone', file: '13-3-matplotlib-saving.ipynb', short: 'Saving & Curing Monitor',
+        title: 'Saving Figures, and the Concrete Curing Monitor Dashboard',
+        objectives: ['fig.savefig, dpi pixel math & PNG vs PDF', 'Order: labels → tight_layout → savefig → show', 'Complete 1×2 Concrete Curing Monitor dashboard'],
+        check: {
+          title: 'Self-Check: DPI Math & Command Order',
+          prompt: '1) A <code>10 x 6</code> inch figure saved at <code>dpi=200</code> produces a PNG of what width and height in pixels?<br>2) Which must come FIRST: <code>fig.savefig("f.png")</code> or <code>plt.show()</code>? (type <code>savefig</code> or <code>show</code>)',
+          fields: [
+            { id: 'pw', label: 'Width (pixels)', placeholder: 'int', expected: 2000 },
+            { id: 'ph', label: 'Height (pixels)', placeholder: 'int', expected: 1200 },
+            { id: 'ord', label: 'Which comes first?', placeholder: 'savefig', expectedAny: ['savefig', 'fig.savefig', 'fig.savefig("f.png")'] }
+          ],
+          steps: [
+            '<code>10 in × 200 dpi = 2000 px</code> wide; <code>6 in × 200 dpi = 1200 px</code> tall.',
+            '<strong>savefig</strong> must always come before <code>plt.show()</code>, because <code>show()</code> wipes the whiteboard!'
+          ]
+        }
+      }
+    ];
+
+    // =========================================================================
+    // NAVIGATION & SHELL
+    // =========================================================================
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNav');
+      const groups = [...new Set(MODULES.map(m => m.group))];
+      nav.innerHTML = groups.map(g => {
+        const items = MODULES.filter(m => m.group === g);
+        return `<div class="nav-group">
+          <div class="nav-group-title">${g}</div>
+          ${items.map(m => {
+            const act = m.id === app.currentId;
+            const done = !!app.done[m.id];
+            return `<button class="nav-btn ${act ? 'active' : ''}" onclick="selectMod('${m.id}')">
+              <div><div class="t">${m.id} · ${m.short}</div><div class="f">${m.file}</div></div>
+              ${done ? '<span class="check-badge">✓</span>' : `<span class="dot ${act ? 'active' : ''}"></span>`}
+            </button>`;
+          }).join('')}
+        </div>`;
+      }).join('');
+    }
+
+    function selectMod(id) {
+      clearLoops();
+      app.currentId = id;
+      const m = MODULES.find(x => x.id === id);
+      document.getElementById('mobTopic').textContent = m.file;
+      closeDrawer();
+      renderSidebar();
+      renderModule(m);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    const sb = document.getElementById('sidebar');
+    const bd = document.getElementById('backdrop');
+    document.getElementById('menuBtn').onclick = () => { sb.classList.add('open'); bd.classList.add('open'); };
+    function closeDrawer() { sb.classList.remove('open'); bd.classList.remove('open'); }
+    bd.onclick = closeDrawer;
+
+    // =========================================================================
+    // SELF-CHECK COMPONENT
+    // =========================================================================
+    function buildCheckHTML(m) {
+      const c = m.check;
+      const done = !!app.done[m.id];
+      return `
+        <section class="card self-check" style="${done ? 'border-color:rgba(52,211,153,0.45)' : ''}">
+          <div class="flex-between" style="margin-bottom:8px">
+            <div class="flex-row">
+              <span class="badge badge-amber">Self-Check</span>
+              <h3 style="font-size:15px;font-weight:700;color:#fff">${c.title}</h3>
+            </div>
+            ${done ? '<span class="badge badge-emerald">✓ Completed</span>' : ''}
+          </div>
+          <p style="font-size:13.5px;color:#cbd5e1;margin-bottom:14px">${c.prompt}</p>
+          <div class="grid-${Math.min(c.fields.length, 3)}" style="margin-bottom:14px">
+            ${c.fields.map(f => `
+              <div>
+                <label style="display:block;font-size:11px;font-family:var(--mono);color:var(--muted);margin-bottom:4px">${f.label}</label>
+                <input id="chk_${f.id}" type="text" placeholder="${f.placeholder}" />
+              </div>`).join('')}
+          </div>
+          <div class="flex-row">
+            <button class="btn btn-primary" onclick="verifyCheck('${m.id}')">Verify Answer</button>
+            <button class="btn" onclick="document.getElementById('chkSteps').style.display = document.getElementById('chkSteps').style.display==='block'?'none':'block'">Show Step-by-Step</button>
+            <span id="chkMsg" style="font-size:13px;font-weight:600"></span>
+          </div>
+          <div id="chkSteps" class="inner-box" style="display:none;margin-top:14px">
+            <div class="sec-label" style="margin-bottom:6px">Step-by-Step Solution</div>
+            <ul style="margin-left:18px;font-size:13px;color:#cbd5e1;display:flex;flex-direction:column;gap:5px">
+              ${c.steps.map(s => `<li>${s}</li>`).join('')}
+            </ul>
+          </div>
+        </section>`;
+    }
+
+    function verifyCheck(id) {
+      const m = MODULES.find(x => x.id === id);
+      let okAll = true;
+      m.check.fields.forEach(f => {
+        const el = document.getElementById('chk_' + f.id);
+        const raw = (el.value || '').trim();
+        let ok = false;
+        if (f.expectedAny) {
+          ok = f.expectedAny.some(ans => raw.replace(/\s+/g, '').toLowerCase() === ans.replace(/\s+/g, '').toLowerCase());
+        } else if (f.expectedStr !== undefined) {
+          ok = raw.replace(/^['"]|['"]$/g, '').toLowerCase() === f.expectedStr.toLowerCase();
+        } else {
+          const num = parseFloat(raw);
+          ok = !isNaN(num) && Math.abs(num - f.expected) <= (f.tol || 0.01);
+        }
+        el.style.borderColor = ok ? 'var(--emerald)' : 'var(--rose)';
+        if (!ok) okAll = false;
+      });
+      const msg = document.getElementById('chkMsg');
+      if (okAll) {
+        msg.style.color = 'var(--emerald)';
+        msg.textContent = '✓ Correct! Module marked complete.';
+        markDone(id);
+      } else {
+        msg.style.color = 'var(--rose)';
+        msg.textContent = '✗ Not quite — check highlighted fields or view Step-by-Step.';
+      }
+    }
+
+    function renderModule(m) {
+      document.getElementById('stage').innerHTML = `
+        <header class="card">
+          <div class="flex-row">
+            <span class="badge badge-cyan">${m.file}</span>
+            <span class="badge">Engineering 10 · Spring 2027 · George Witmer</span>
+          </div>
+          <h2 class="mod-title">${m.title}</h2>
+          <div class="flex-row">${m.objectives.map(o => `<span class="badge">✦ ${o}</span>`).join('')}</div>
+        </header>
+        <div id="ws"></div>
+        ${buildCheckHTML(m)}
+      `;
+      ({ '12-4': mount12_4, '13-1': mount13_1, '13-2': mount13_2, '13-3': mount13_3 })[m.id]();
+    }
+
+    // =========================================================================
+    // MODULE 12-4: CALIBRATED SENSOR RUN WITH SPEC BAND
+    // =========================================================================
+    function mount12_4() {
+      const ws = document.getElementById('ws');
+      const cal = [22.85, 22.64, 22.60, 24.34, 22.21, 22.93, 22.77, 21.95, 23.60, 22.50];
+      let specLow = 22.0, specHigh = 23.5;
+      let layers = { l1: true, l2: true, l3: true, l4: true };
+      let zOrder = 3;
+      let activeLayer = 2;
+
+      function draw() {
+        clearLoops();
+        const bad = cal.map(v => v < specLow || v > specHigh);
+        const badCount = bad.filter(Boolean).length;
+
+        const codeLines = [
+          't   = np.arange(10)',
+          'cal = np.array([22.85, 22.64, 22.60, 24.34, 22.21,',
+          '                22.93, 22.77, 21.95, 23.60, 22.50])',
+          `bad = (cal < ${specLow.toFixed(2)}) | (cal > ${specHigh.toFixed(2)})   # ${badCount} out of spec`,
+          layers.l1 ? 'plt.plot(t, cal, marker="o", color="steelblue", label="ENV-3A")' : '# Layer 1 disabled',
+          layers.l2 ? `plt.scatter(t[bad], cal[bad], color="crimson", s=80, zorder=${zOrder}, label="out of spec")` : '# Layer 2 disabled',
+          layers.l3 ? `plt.axhline(${specLow.toFixed(2)}, ls="--"); plt.axhline(${specHigh.toFixed(2)}, ls="--", label="spec band")` : '# Layer 3 disabled',
+          layers.l4 ? 'plt.title("Calibrated readings vs spec band (ENV-3A)"); plt.legend(); plt.grid(True)' : '# Layer 4 disabled',
+          'plt.show()'
+        ];
+
+        const hlLine = activeLayer === 1 ? 5 : activeLayer === 2 ? 6 : activeLayer === 3 ? 7 : 8;
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-between">
+                <span class="sec-label" style="margin:0">Interactive 4-Layer Plot Builder</span>
+                <button class="btn btn-primary" id="b124Anim">▶ Animate Layers 1→4</button>
+              </div>
+              <div class="inner-box"><canvas id="c124"></canvas></div>
+              <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:12px">
+                <div>
+                  <div class="flex-between"><span>spec_low (°C)</span><strong style="color:var(--cyan)">${specLow.toFixed(2)}</strong></div>
+                  <input id="sl124Lo" type="range" min="21.5" max="22.8" step="0.05" value="${specLow}" />
+                </div>
+                <div>
+                  <div class="flex-between"><span>spec_high (°C)</span><strong style="color:var(--amber)">${specHigh.toFixed(2)}</strong></div>
+                  <input id="sl124Hi" type="range" min="22.9" max="24.5" step="0.05" value="${specHigh}" />
+                </div>
+              </div>
+              <div class="flex-row" style="font-family:var(--mono);font-size:11.5px">
+                <label class="badge ${layers.l1?'badge-cyan':''}" style="cursor:pointer"><input type="checkbox" id="chkL1" ${layers.l1?'checked':''}/> L1: Line</label>
+                <label class="badge ${layers.l2?'badge-rose':''}" style="cursor:pointer"><input type="checkbox" id="chkL2" ${layers.l2?'checked':''}/> L2: Red Scatter</label>
+                <label class="badge ${layers.l3?'badge-amber':''}" style="cursor:pointer"><input type="checkbox" id="chkL3" ${layers.l3?'checked':''}/> L3: Spec Band</label>
+                <label class="badge ${layers.l4?'badge-emerald':''}" style="cursor:pointer"><input type="checkbox" id="chkL4" ${layers.l4?'checked':''}/> L4: Labels/Grid</label>
+                <button class="btn btn-violet btn-mono" id="b124Z">zorder=${zOrder} (${zOrder===3?'Dots ON TOP':'Line ON TOP'})</button>
+              </div>
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(codeLines, [4, hlLine])}</div>
+              <div class="inner-box" style="margin-top:12px;font-family:var(--mono);font-size:11.5px">
+                <div style="color:var(--muted)">Boolean mask <code>bad</code> (${badCount} True):</div>
+                <div style="color:var(--rose);margin-top:4px">[${bad.map(b => b ? 'True' : 'False').join(', ')}]</div>
+              </div>
+            </div>
+          </div>`;
+
+        document.getElementById('sl124Lo').oninput = e => { specLow = +e.target.value; draw(); };
+        document.getElementById('sl124Hi').oninput = e => { specHigh = +e.target.value; draw(); };
+        document.getElementById('chkL1').onchange = e => { layers.l1 = e.target.checked; activeLayer = 1; draw(); };
+        document.getElementById('chkL2').onchange = e => { layers.l2 = e.target.checked; activeLayer = 2; draw(); };
+        document.getElementById('chkL3').onchange = e => { layers.l3 = e.target.checked; activeLayer = 3; draw(); };
+        document.getElementById('chkL4').onchange = e => { layers.l4 = e.target.checked; activeLayer = 4; draw(); };
+        document.getElementById('b124Z').onclick = () => { zOrder = zOrder === 3 ? 1 : 3; activeLayer = 2; draw(); };
+        document.getElementById('b124Anim').onclick = () => {
+          layers = { l1: true, l2: false, l3: false, l4: false }; activeLayer = 1; draw();
+          let step = 1;
+          const tId = setInterval(() => {
+            step++;
+            if (step === 2) { layers.l2 = true; activeLayer = 2; }
+            else if (step === 3) { layers.l3 = true; activeLayer = 3; }
+            else if (step === 4) { layers.l4 = true; activeLayer = 4; clearInterval(tId); }
+            draw();
+          }, 750);
+          app.timers.push(tId);
+        };
+
+        const canvas = document.getElementById('c124');
+        startRAF(() => {
+          const { ctx, w, h } = setupCanvas(canvas, 240);
+          ctx.clearRect(0, 0, w, h);
+          const padL = 48, padR = 20, padT = 32, padB = 34;
+          const pw = w - padL - padR, ph = h - padT - padB;
+          const minY = 21.4, maxY = 24.7;
+          const toX = i => padL + (i / 9) * pw;
+          const toY = v => padT + ph - ((v - minY) / (maxY - minY)) * ph;
+
+          // Layer 4: Grid & Labels
+          if (layers.l4) {
+            ctx.strokeStyle = '#1e293b'; ctx.lineWidth = 1;
+            [21.5, 22.0, 22.5, 23.0, 23.5, 24.0, 24.5].forEach(v => {
+              const y = toY(v);
+              ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(w - padR, y); ctx.stroke();
+              ctx.fillStyle = '#64748b'; ctx.font = '10px monospace'; ctx.textAlign = 'right';
+              ctx.fillText(v.toFixed(1), padL - 6, y + 3);
+            });
+            ctx.fillStyle = '#e2e8f0'; ctx.font = '700 12px monospace'; ctx.textAlign = 'center';
+            ctx.fillText('Calibrated readings vs spec band (ENV-3A)', padL + pw / 2, 18);
+            ctx.fillStyle = '#94a3b8'; ctx.font = '11px monospace';
+            ctx.fillText('time (s)', padL + pw / 2, h - 8);
+          }
+
+          // Layer 3: Spec band & axhline
+          if (layers.l3) {
+            const yHi = toY(specHigh), yLo = toY(specLow);
+            ctx.fillStyle = 'rgba(52, 211, 153, 0.10)';
+            ctx.fillRect(padL, yHi, pw, yLo - yHi);
+            ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([6, 4]); ctx.lineWidth = 1.5;
+            ctx.beginPath();
+            ctx.moveTo(padL, yHi); ctx.lineTo(w - padR, yHi);
+            ctx.moveTo(padL, yLo); ctx.lineTo(w - padR, yLo);
+            ctx.stroke(); ctx.setLineDash([]);
+          }
+
+          const drawLine = () => {
+            if (!layers.l1) return;
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 4;
+            ctx.beginPath();
+            cal.forEach((v, i) => i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v)));
+            ctx.stroke();
+            ctx.fillStyle = '#38bdf8';
+            cal.forEach((v, i) => { ctx.beginPath(); ctx.arc(toX(i), toY(v), 4.5, 0, Math.PI * 2); ctx.fill(); });
+          };
+          const drawDots = () => {
+            if (!layers.l2) return;
+            ctx.fillStyle = '#f43f5e';
+            cal.forEach((v, i) => {
+              if (bad[i]) { ctx.beginPath(); ctx.arc(toX(i), toY(v), 8.5, 0, Math.PI * 2); ctx.fill(); }
+            });
+          };
+
+          if (zOrder === 1) { drawDots(); drawLine(); } else { drawLine(); drawDots(); }
+
+          if (layers.l4) {
+            // Mini legend box
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.88)'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+            ctx.fillRect(w - 132, padT + 6, 108, 48); ctx.strokeRect(w - 132, padT + 6, 108, 48);
+            ctx.font = '10px monospace'; ctx.textAlign = 'left';
+            ctx.fillStyle = '#38bdf8'; ctx.fillText('― ENV-3A', w - 124, padT + 22);
+            ctx.fillStyle = '#f43f5e'; ctx.fillText('● out of spec', w - 124, padT + 36);
+            ctx.fillStyle = '#94a3b8'; ctx.fillText('-- spec band', w - 124, padT + 49);
+          }
+        });
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 13-1: SUBPLOTS — PYPLOT VS OO & AXES ARRAY
+    // =========================================================================
+    function mount13_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'remote';
+      let useOO = false;
+      let trapErr = false;
+      let layout = [2, 3];
+      let selCell = [0, 0];
+      let flatVisit = -1;
+
+      function draw() {
+        clearLoops();
+        const [rows, cols] = layout;
+        const total = rows * cols;
+        const is1x1 = rows === 1 && cols === 1;
+        const is1D = !is1x1 && (rows === 1 || cols === 1);
+
+        function addrStr(r, c) {
+          if (is1x1) return 'ax';
+          if (is1D) return `axes[${rows === 1 ? c : r}]`;
+          return `axes[${r}, ${c}]`;
+        }
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='remote'?'btn-primary':''}" id="t131r">1. Remote Control (plt.) vs Name Tag (ax.)</button>
+                <button class="btn ${tab==='grid'?'btn-primary':''}" id="t131g">2. subplots() Shape &amp; axes.flat</button>
+              </div>
+              ${tab === 'remote' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${!useOO?'btn-rose':''}" id="bUsePlt">plt.title("Meant for LEFT") [Remote]</button>
+                  <button class="btn btn-mono ${useOO?'btn-emerald':''}" id="bUseOO">ax_left.set_title("...") [Name Tag]</button>
+                  <button class="btn btn-mono btn-amber" id="bTrapTitle">Trap: ax.title("Oops")</button>
+                </div>
+                ${trapErr ? `<div class="inner-box shake" style="border-color:var(--rose);font-family:var(--mono);font-size:12px;color:var(--rose)">
+                  TypeError: 'Text' object is not callable — on an Axes, use <strong>ax.set_title(...)</strong>, not ax.title(...)!
+                </div>` : ''}
+                <div class="inner-box"><canvas id="c131"></canvas></div>
+                <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:11.5px">
+                  <div><span class="badge badge-cyan">Drawing (same name)</span><br>plt.plot → ax.plot · plt.grid → ax.grid · plt.legend → ax.legend</div>
+                  <div><span class="badge badge-amber">Property (add set_)</span><br>plt.title → ax.set_title · plt.xlabel → ax.set_xlabel</div>
+                </div>
+              ` : `
+                <div class="flex-between">
+                  <div class="flex-row">
+                    ${[[1,1],[1,3],[3,1],[2,2],[2,3]].map(([r,c]) =>
+                      `<button class="btn btn-mono ${rows===r&&cols===c?'btn-primary':''}" onclick="setLay(${r},${c})">(${r}, ${c})</button>`
+                    ).join('')}
+                  </div>
+                  <button class="btn btn-emerald" id="bAnimFlat">▶ Animate axes.flat</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="margin-bottom:10px;color:var(--cyan)">
+                    Returns: <strong>${is1x1 ? 'ONE Axes object (not an array)' : `NumPy ndarray of Axes, shape (${is1D ? total + ',' : rows + ', ' + cols})`}</strong>
+                  </div>
+                  <div style="display:grid;grid-template-columns:repeat(${cols},1fr);gap:8px;text-align:center">
+                    ${Array.from({length: total}, (_, k) => {
+                      const r = Math.floor(k / cols), c = k % cols;
+                      const isVis = flatVisit === k;
+                      const isSel = selCell[0] === r && selCell[1] === c;
+                      return `<button onclick="pickSub(${r},${c})" style="padding:18px 6px;border-radius:10px;cursor:pointer;font-family:var(--mono);font-weight:700;background:${isVis?'rgba(52,211,153,0.28)':(isSel?'rgba(56,189,248,0.22)':'#0f172a')};border:2px solid ${isVis?'var(--emerald)':(isSel?'var(--cyan)':'var(--border-hi)')};color:#fff">
+                        <div>${addrStr(r, c)}</div>
+                        ${flatVisit >= k ? `<div style="font-size:10px;color:var(--emerald);margin-top:4px">visit #${k}</div>` : ''}
+                      </button>`;
+                    }).join('')}
+                  </div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='remote' ? [
+                'fig, (ax_left, ax_right) = plt.subplots(1, 2)',
+                'ax_left.plot(t, np.sin(t))',
+                'ax_right.plot(t, np.cos(t), color="orange")',
+                useOO ? 'ax_left.set_title("sin(t) -- by name")' : 'plt.title("Meant for LEFT")  # hits ax_right!',
+                useOO ? 'ax_right.set_title("cos(t) -- by name")' : '# plt.gca() is ax_right -> True!',
+                'plt.show()'
+              ] : [
+                `fig, axes = plt.subplots(${rows}, ${cols})`,
+                `# Selected: ${addrStr(selCell[0], selCell[1])}`,
+                'for k, ax in enumerate(axes.flat):',
+                '    ax.text(0.5, 0.5, f"visit #{k}")',
+                'plt.show()'
+              ], tab==='remote' ? 4 : (flatVisit >= 0 ? 4 : 1), trapErr ? 4 : -1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t131r').onclick = () => { tab = 'remote'; draw(); };
+        document.getElementById('t131g').onclick = () => { tab = 'grid'; flatVisit = -1; draw(); };
+
+        if (tab === 'remote') {
+          document.getElementById('bUsePlt').onclick = () => { useOO = false; trapErr = false; draw(); };
+          document.getElementById('bUseOO').onclick = () => { useOO = true; trapErr = false; draw(); };
+          document.getElementById('bTrapTitle').onclick = () => { trapErr = true; draw(); };
+          const canvas = document.getElementById('c131');
+          startRAF((ts) => {
+            const { ctx, w, h } = setupCanvas(canvas, 200);
+            ctx.clearRect(0, 0, w, h);
+            const half = (w - 36) / 2;
+            const drawPane = (x0, color, fn, titleText, highlightWrong) => {
+              ctx.fillStyle = '#0f172a'; ctx.strokeStyle = highlightWrong ? '#f43f5e' : '#334155'; ctx.lineWidth = highlightWrong ? 2 : 1;
+              ctx.fillRect(x0, 34, half, h - 54); ctx.strokeRect(x0, 34, half, h - 54);
+              ctx.strokeStyle = color; ctx.lineWidth = 2.5;
+              ctx.beginPath();
+              for (let i = 0; i <= 60; i++) {
+                const t = (i / 60) * 10;
+                const px = x0 + 10 + (i / 60) * (half - 20);
+                const py = 34 + (h - 54) / 2 - fn(t) * ((h - 80) / 2);
+                if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+              }
+              ctx.stroke();
+              if (titleText) {
+                ctx.fillStyle = highlightWrong ? '#f43f5e' : '#34d399';
+                ctx.font = '700 11px monospace'; ctx.textAlign = 'center';
+                ctx.fillText(titleText, x0 + half / 2, 22);
+              }
+            };
+            drawPane(12, '#38bdf8', Math.sin, useOO ? 'sin(t) — by name ✓' : '', false);
+            drawPane(24 + half, '#fbbf24', Math.cos, useOO ? 'cos(t) — by name ✓' : 'Meant for LEFT (WRONG!)', !useOO);
+          });
+        } else {
+          window.setLay = (r, c) => { layout = [r, c]; selCell = [0, 0]; flatVisit = -1; draw(); };
+          window.pickSub = (r, c) => { selCell = [r, c]; draw(); };
+          document.getElementById('bAnimFlat').onclick = () => {
+            flatVisit = 0; draw();
+            const id = setInterval(() => {
+              flatVisit++;
+              if (flatVisit >= total) { clearInterval(id); flatVisit = total - 1; }
+              draw();
+            }, 550);
+            app.timers.push(id);
+          };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 13-2: FILLING GRIDS, SHARING AXES & TIDYING UP
+    // =========================================================================
+    function mount13_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'fill';
+      let ver = 'C'; // A | B | C | trap
+      let fillStep = 4;
+      let shareY = false, outerOnly = true, tightOn = true, supOn = true;
+
+      const motors = ['M1', 'M2', 'M3', 'M4'];
+      const motorFns = [
+        t => 1450 + 30 * Math.sin(2 * t),
+        t => 1480 + 15 * Math.cos(3 * t),
+        t => 1420 + 45 * Math.sin(t),
+        t => 1465 + 20 * Math.sin(4 * t)
+      ];
+
+      function draw() {
+        clearLoops();
+        const codeMap = {
+          A: ['axes[0, 0].plot(t, speed[0]); axes[0, 0].set_title("M1")', 'axes[0, 1].plot(t, speed[1]); axes[0, 1].set_title("M2")', 'axes[1, 0].plot(t, speed[2]); axes[1, 0].set_title("M3")', 'axes[1, 1].plot(t, speed[3]); axes[1, 1].set_title("M4")'],
+          B: ['for r in range(2):', '    for c in range(2):', '        k = r * 2 + c', '        axes[r, c].plot(t, speed[k])'],
+          C: ['fig, axes = plt.subplots(2, 2)', 'for ax, name, row in zip(axes.flat, motors, speed):', '    ax.plot(t, row)', '    ax.set_title(name)'],
+          trap: ['fig, axes = plt.subplots(2, 2)', 'for ax in axes:           # ax is a 1-D row array!', '    ax.plot(t, speed[0])  # AttributeError!']
+        };
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='fill'?'btn-primary':''}" id="t132f">1. 3 Ways to Fill a 2×2 Motor Grid</button>
+                <button class="btn ${tab==='tidy'?'btn-primary':''}" id="t132t">2. sharey, Outer Labels &amp; tight_layout</button>
+              </div>
+              ${tab === 'fill' ? `
+                <div class="flex-row">
+                  <button class="btn ${ver==='A'?'btn-primary':''}" onclick="setV('A')">Version A (Manual)</button>
+                  <button class="btn ${ver==='B'?'btn-primary':''}" onclick="setV('B')">Version B (Nested)</button>
+                  <button class="btn ${ver==='C'?'btn-emerald':''}" onclick="setV('C')">Version C (zip + flat) ★</button>
+                  <button class="btn ${ver==='trap'?'btn-rose':''}" onclick="setV('trap')">Trap: for ax in axes</button>
+                  <button class="btn btn-amber" id="b132Step">Step (${fillStep}/4) →</button>
+                </div>
+                ${ver === 'trap' ? `<div class="inner-box shake" style="border-color:var(--rose);font-family:var(--mono);font-size:12px;color:var(--rose)">
+                  AttributeError: 'numpy.ndarray' object has no attribute 'plot' — looping over 2-D <code>axes</code> yields row arrays, not Axes! Use <code>axes.flat</code>.
+                </div>` : ''}
+                <div class="inner-box"><canvas id="c132"></canvas></div>
+              ` : `
+                <div class="flex-row" style="font-family:var(--mono);font-size:11.5px">
+                  <label class="badge ${shareY?'badge-emerald':''}" style="cursor:pointer"><input type="checkbox" id="chkShY" ${shareY?'checked':''}/> sharey=${shareY}</label>
+                  <label class="badge ${outerOnly?'badge-cyan':''}" style="cursor:pointer"><input type="checkbox" id="chkOut" ${outerOnly?'checked':''}/> Outer Labels Only</label>
+                  <label class="badge ${tightOn?'badge-amber':''}" style="cursor:pointer"><input type="checkbox" id="chkTight" ${tightOn?'checked':''}/> fig.tight_layout()</label>
+                  <label class="badge ${supOn?'badge-violet':''}" style="cursor:pointer"><input type="checkbox" id="chkSup" ${supOn?'checked':''}/> fig.suptitle()</label>
+                </div>
+                <div class="inner-box"><canvas id="c132"></canvas></div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='fill' ? codeMap[ver] : [
+                `fig, axes = plt.subplots(2, 2, sharex=True, sharey=${shareY?'True':'False'})`,
+                'for ax, name, row in zip(axes.flat, motors, speed):',
+                '    ax.plot(t, row); ax.set_title(name)',
+                outerOnly ? 'for ax in axes[-1, :]: ax.set_xlabel("time (s)")' : '# cluttered x-label on all 4 panels',
+                outerOnly ? 'for ax in axes[:, 0]:  ax.set_ylabel("speed (rpm)")' : '# cluttered y-label on all 4 panels',
+                supOn ? 'fig.suptitle("Motor Test")' : '# no suptitle',
+                tightOn ? 'fig.tight_layout()' : '# tight_layout() omitted -> overlap!'
+              ], tab==='fill' ? (ver==='A'?fillStep:3) : 1, ver==='trap'?3:-1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t132f').onclick = () => { tab = 'fill'; draw(); };
+        document.getElementById('t132t').onclick = () => { tab = 'tidy'; draw(); };
+        window.setV = v => { ver = v; fillStep = 4; draw(); };
+        const bs = document.getElementById('b132Step');
+        if (bs) bs.onclick = () => { fillStep = fillStep >= 4 ? 1 : fillStep + 1; draw(); };
+        const c1 = document.getElementById('chkShY');
+        if (c1) {
+          c1.onchange = e => { shareY = e.target.checked; draw(); };
+          document.getElementById('chkOut').onchange = e => { outerOnly = e.target.checked; draw(); };
+          document.getElementById('chkTight').onchange = e => { tightOn = e.target.checked; draw(); };
+          document.getElementById('chkSup').onchange = e => { supOn = e.target.checked; draw(); };
+        }
+
+        const canvas = document.getElementById('c132');
+        startRAF(() => {
+          const { ctx, w, h } = setupCanvas(canvas, 270);
+          ctx.clearRect(0, 0, w, h);
+          const topPad = (tab === 'tidy' && supOn) ? 28 : 12;
+          if (tab === 'tidy' && supOn) {
+            ctx.fillStyle = '#34d399'; ctx.font = '700 12px monospace'; ctx.textAlign = 'center';
+            ctx.fillText(`Motor Test (sharey=${shareY})`, w / 2, 16);
+          }
+          const gapX = (tab === 'tidy' && !tightOn) ? 8 : 34;
+          const gapY = (tab === 'tidy' && !tightOn) ? 10 : 38;
+          const pw = (w - 54 - gapX) / 2, ph = (h - topPad - 26 - gapY) / 2;
+
+          for (let k = 0; k < 4; k++) {
+            const r = Math.floor(k / 2), c = k % 2;
+            const x0 = 42 + c * (pw + gapX), y0 = topPad + 14 + r * (ph + gapY);
+            ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#334155'; ctx.lineWidth = 1;
+            ctx.fillRect(x0, y0, pw, ph); ctx.strokeRect(x0, y0, pw, ph);
+
+            if (tab === 'fill' && k >= fillStep) continue;
+
+            // Compute y bounds
+            const fn = motorFns[k];
+            let yMin = 1365, yMax = 1510;
+            if (tab === 'fill' || !shareY) {
+              const vals = Array.from({length: 50}, (_, i) => fn((i / 49) * 5));
+              yMin = Math.min(...vals) - 4; yMax = Math.max(...vals) + 4;
+            }
+            ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2;
+            ctx.beginPath();
+            for (let i = 0; i <= 50; i++) {
+              const t = (i / 50) * 5;
+              const px = x0 + 4 + (i / 50) * (pw - 8);
+              const py = y0 + ph - 4 - ((fn(t) - yMin) / (yMax - yMin)) * (ph - 8);
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+
+            // Title & Labels
+            ctx.fillStyle = '#e2e8f0'; ctx.font = '700 10px monospace'; ctx.textAlign = 'center';
+            ctx.fillText(motors[k], x0 + pw / 2, y0 - 4);
+            if (tab === 'tidy') {
+              if (!outerOnly || r === 1) {
+                ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace';
+                ctx.fillText('time (s)', x0 + pw / 2, y0 + ph + 11);
+              }
+              if (!outerOnly || c === 0) {
+                ctx.fillStyle = '#94a3b8'; ctx.font = '9px monospace'; ctx.textAlign = 'right';
+                ctx.fillText(Math.round(yMax), x0 - 4, y0 + 10);
+                ctx.fillText(Math.round(yMin), x0 - 4, y0 + ph - 2);
+              }
+            }
+          }
+        });
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // MODULE 13-3: SAVING FIGURES & CONCRETE CURING MONITOR DASHBOARD
+    // =========================================================================
+    function mount13_3() {
+      const ws = document.getElementById('ws');
+      let tab = 'save';
+      let figW = 8, figH = 4, dpi = 150;
+      let rightOrder = true;
+
+      // Curing Monitor state
+      const hours = [0,2,4,6,8,10,12,14,16,18,20,22,24];
+      const temps = [
+        [18, 21, 25, 28, 30, 31, 30, 28, 26, 24, 22, 20, 19],
+        [17, 20, 26, 30, 33, 34, 32, 29, 26, 23, 21, 19, 18],
+        [16, 18, 20, 22, 23, 23, 22, 20, 17, 14, 11,  9,  8]
+      ];
+      const cyls = ['C-1', 'C-2', 'C-3'];
+      const colors = ['#38bdf8', '#fbbf24', '#34d399'];
+      let showCyl = [true, true, true];
+      let cLow = 10, cHigh = 32;
+      let hoverHr = 4; // index 0..12
+
+      function draw() {
+        clearLoops();
+        const pxW = figW * dpi, pxH = figH * dpi;
+        const estKB = Math.round((pxW * pxH) / 18000);
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='save'?'btn-primary':''}" id="t133s">1. savefig, dpi, PNG vs PDF &amp; Order</button>
+                <button class="btn ${tab==='cure'?'btn-primary':''}" id="t133c">2. Concrete Curing Monitor Capstone</button>
+              </div>
+              ${tab === 'save' ? `
+                <div class="grid-3 inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div><div class="flex-between"><span>Width (in)</span><strong>${figW}</strong></div><input id="slFW" type="range" min="4" max="12" value="${figW}" /></div>
+                  <div><div class="flex-between"><span>Height (in)</span><strong>${figH}</strong></div><input id="slFH" type="range" min="3" max="8" value="${figH}" /></div>
+                  <div>
+                    <div style="margin-bottom:4px">dpi</div>
+                    <div class="flex-row">${[100,150,300].map(d=>`<button class="btn btn-mono ${dpi===d?'btn-primary':''}" onclick="setDpi(${d})">${d}</button>`).join('')}</div>
+                  </div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;color:var(--emerald)">
+                  PNG Size: <strong>${pxW} × ${pxH} pixels</strong> (~${estKB} KB) · PDF: Vector (stays sharp at any zoom!)
+                </div>
+                <div class="inner-box"><canvas id="c133z"></canvas></div>
+                <div class="flex-between inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-row">
+                    <button class="btn ${rightOrder?'btn-emerald':''}" id="bOrdOk">Right: savefig() → show()</button>
+                    <button class="btn ${!rightOrder?'btn-rose':''}" id="bOrdBad">Wrong: show() → savefig()</button>
+                  </div>
+                  <span class="badge ${rightOrder?'badge-emerald':'badge-rose'}">is_blank() == ${rightOrder?'False ✓':'True (PURE WHITE!)'}</span>
+                </div>
+              ` : `
+                <div class="inner-box"><canvas id="c133c"></canvas></div>
+                <div class="flex-between inner-box" style="font-family:var(--mono);font-size:11.5px">
+                  <div class="flex-row">
+                    ${cyls.map((c,i)=>`<label class="badge" style="cursor:pointer;border-color:${colors[i]};color:${colors[i]}"><input type="checkbox" ${showCyl[i]?'checked':''} onchange="togCyl(${i})"/> ${c}</label>`).join('')}
+                  </div>
+                  <div style="color:var(--cyan)">Hour ${hours[hoverHr]}h → C-1: ${temps[0][hoverHr]}°C · C-2: ${temps[1][hoverHr]}°C · C-3: ${temps[2][hoverHr]}°C</div>
+                </div>
+                <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div><div class="flex-between"><span>low limit (°C)</span><strong style="color:var(--cyan)">${cLow}</strong></div><input id="slCLo" type="range" min="5" max="15" value="${cLow}" /></div>
+                  <div><div class="flex-between"><span>high limit (°C)</span><strong style="color:var(--amber)">${cHigh}</strong></div><input id="slCHi" type="range" min="28" max="36" value="${cHigh}" /></div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='save' ? (rightOrder ? [
+                `fig, ax = plt.subplots(figsize=(${figW}, ${figH}))`,
+                'ax.plot(t, y); ax.set_title("Saved")',
+                'fig.tight_layout()                  # 1. tidy',
+                `fig.savefig("out.png", dpi=${dpi})    # 2. save FIRST`,
+                'plt.show()                          # 3. show LAST'
+              ] : [
+                `fig, ax = plt.subplots(figsize=(${figW}, ${figH}))`,
+                'ax.plot(t, y)',
+                'plt.show()                          # wipes board!',
+                `plt.savefig("blank.png", dpi=${dpi})  # BLANK WHITE!`
+              ]) : [
+                'fig, (ax_t, ax_b) = plt.subplots(1, 2, figsize=(12, 4.5))',
+                'for name, row in zip(cylinders, temps):',
+                '    ax_t.plot(hours, row, marker="o", label=name)',
+                `    out = (row < ${cLow}) | (row > ${cHigh})`,
+                '    ax_t.scatter(hours[out], row[out], color="red", zorder=3)',
+                'peaks = temps.max(axis=1)  # [31, 34, 23]',
+                'ax_b.bar(cylinders, peaks, color="steelblue")',
+                'fig.tight_layout(); fig.savefig("curing.png", dpi=150); plt.show()'
+              ], tab==='save' ? (rightOrder ? 4 : -1) : 6, (!rightOrder && tab==='save') ? 4 : -1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t133s').onclick = () => { tab = 'save'; draw(); };
+        document.getElementById('t133c').onclick = () => { tab = 'cure'; draw(); };
+
+        if (tab === 'save') {
+          document.getElementById('slFW').oninput = e => { figW = +e.target.value; draw(); };
+          document.getElementById('slFH').oninput = e => { figH = +e.target.value; draw(); };
+          window.setDpi = d => { dpi = d; draw(); };
+          document.getElementById('bOrdOk').onclick = () => { rightOrder = true; draw(); };
+          document.getElementById('bOrdBad').onclick = () => { rightOrder = false; draw(); };
+
+          const canvas = document.getElementById('c133z');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 175);
+            ctx.clearRect(0, 0, w, h);
+            const half = (w - 30) / 2;
+
+            // Left: PNG 8x zoom (pixelated) or Blank White if wrong order
+            ctx.fillStyle = rightOrder ? '#0f172a' : '#ffffff';
+            ctx.strokeStyle = rightOrder ? '#38bdf8' : '#f43f5e'; ctx.lineWidth = 2;
+            ctx.fillRect(10, 26, half, h - 36); ctx.strokeRect(10, 26, half, h - 36);
+            ctx.fillStyle = '#94a3b8'; ctx.font = '700 11px monospace'; ctx.textAlign = 'center';
+            ctx.fillText(rightOrder ? `PNG @ ${dpi} dpi (8x Zoom)` : 'Saved File: BLANK WHITE!', 10 + half / 2, 16);
+            if (rightOrder) {
+              const blk = dpi === 100 ? 12 : dpi === 150 ? 8 : 4;
+              ctx.fillStyle = '#38bdf8';
+              for (let x = 18; x < 10 + half - 14; x += blk) {
+                const t = (x - 18) / (half - 24);
+                const y = Math.round((26 + (h - 36) / 2 - Math.sin(t * 4) * 38) / blk) * blk;
+                ctx.fillRect(x, y, blk - 1, blk - 1);
+              }
+            }
+
+            // Right: PDF Vector 8x zoom (razor sharp)
+            const x2 = 20 + half;
+            ctx.fillStyle = '#0f172a'; ctx.strokeStyle = '#34d399'; ctx.lineWidth = 2;
+            ctx.fillRect(x2, 26, half, h - 36); ctx.strokeRect(x2, 26, half, h - 36);
+            ctx.fillStyle = '#34d399';
+            ctx.fillText('PDF Vector (8x Zoom — Sharp)', x2 + half / 2, 16);
+            ctx.strokeStyle = '#34d399'; ctx.lineWidth = 3;
+            ctx.beginPath();
+            for (let i = 0; i <= 80; i++) {
+              const t = i / 80;
+              const px = x2 + 10 + t * (half - 20);
+              const py = 26 + (h - 36) / 2 - Math.sin(t * 4) * 38;
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.stroke();
+          });
+        } else {
+          window.togCyl = i => { showCyl[i] = !showCyl[i]; draw(); };
+          document.getElementById('slCLo').oninput = e => { cLow = +e.target.value; draw(); };
+          document.getElementById('slCHi').oninput = e => { cHigh = +e.target.value; draw(); };
+
+          const canvas = document.getElementById('c133c');
+          canvas.onmousemove = (e) => {
+            const rect = canvas.getBoundingClientRect();
+            const relX = e.clientX - rect.left;
+            const leftW = rect.width * 0.56;
+            if (relX >= 36 && relX <= leftW - 10) {
+              const idx = Math.round(((relX - 36) / (leftW - 46)) * 12);
+              const clamped = Math.max(0, Math.min(12, idx));
+              if (clamped !== hoverHr) { hoverHr = clamped; draw(); }
+            }
+          };
+
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 235);
+            ctx.clearRect(0, 0, w, h);
+            const leftW = w * 0.56, rightX = leftW + 24, rightW = w - rightX - 14;
+            const toX = i => 36 + (i / 12) * (leftW - 46);
+            const toY = v => h - 28 - ((v - 5) / 33) * (h - 54);
+
+            // Left panel: Curing curves
+            ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([5, 4]); ctx.lineWidth = 1.2;
+            [cLow, cHigh].forEach(lim => {
+              ctx.beginPath(); ctx.moveTo(36, toY(lim)); ctx.lineTo(leftW - 10, toY(lim)); ctx.stroke();
+            });
+            ctx.setLineDash([]);
+
+            temps.forEach((row, rIdx) => {
+              if (!showCyl[rIdx]) return;
+              ctx.strokeStyle = colors[rIdx]; ctx.lineWidth = 2.2;
+              ctx.beginPath();
+              row.forEach((v, i) => i === 0 ? ctx.moveTo(toX(i), toY(v)) : ctx.lineTo(toX(i), toY(v)));
+              ctx.stroke();
+              row.forEach((v, i) => {
+                if (v < cLow || v > cHigh) {
+                  ctx.fillStyle = '#f43f5e';
+                  ctx.beginPath(); ctx.arc(toX(i), toY(v), 5.5, 0, Math.PI * 2); ctx.fill();
+                }
+              });
+            });
+
+            // Hover crosshair
+            const hx = toX(hoverHr);
+            ctx.strokeStyle = 'rgba(255,255,255,0.25)'; ctx.lineWidth = 1;
+            ctx.beginPath(); ctx.moveTo(hx, 22); ctx.lineTo(hx, h - 28); ctx.stroke();
+            ctx.fillStyle = '#e2e8f0'; ctx.font = '700 11px monospace'; ctx.textAlign = 'center';
+            ctx.fillText('Internal Temp (hover to inspect)', leftW / 2, 14);
+
+            // Right panel: Peak bar chart
+            const peaks = [31, 34, 23];
+            const toBarY = v => h - 28 - (v / 40) * (h - 54);
+            ctx.strokeStyle = '#94a3b8'; ctx.setLineDash([5, 4]);
+            ctx.beginPath(); ctx.moveTo(rightX, toBarY(cHigh)); ctx.lineTo(rightX + rightW, toBarY(cHigh)); ctx.stroke();
+            ctx.setLineDash([]);
+            ctx.fillStyle = '#e2e8f0'; ctx.fillText('Peak Temp (axis=1)', rightX + rightW / 2, 14);
+
+            const bw = Math.min(36, rightW / 5);
+            peaks.forEach((pk, i) => {
+              const cx = rightX + ((i + 0.5) / 3) * rightW;
+              const y = toBarY(pk);
+              ctx.fillStyle = pk > cHigh ? '#f43f5e' : '#38bdf8';
+              ctx.fillRect(cx - bw / 2, y, bw, h - 28 - y);
+              ctx.fillStyle = '#fff'; ctx.font = '700 10px monospace';
+              ctx.fillText(pk + '°', cx, y - 5);
+              ctx.fillStyle = '#94a3b8'; ctx.fillText(cyls[i], cx, h - 10);
+            });
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener('load', () => {
+      renderSidebar();
+      updateProgress();
+      renderModule(MODULES[0]);
+    });
+  </script>
+
+<!-- Back to Course Hub button -->
+<style>
+  .hub-back-btn {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 9999;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 8px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transition: background 0.15s, transform 0.15s;
+  }
+  .hub-back-btn:hover {
+    background: rgba(30, 41, 59, 0.98);
+    color: #7dd3fc;
+    transform: translateY(-1px);
+  }
+</style>
+<a href="index.html" class="hub-back-btn" title="Return to Engineering 10 Course Hub">← Course Hub</a>
+
+</body>
+</html>

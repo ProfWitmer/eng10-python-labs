@@ -1,0 +1,1928 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Engineering 10: Python Animated Lab — Lectures 4–6</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #0f172a;
+      --border: #1e293b;
+      --border-hi: #334155;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --dim: #64748b;
+      --cyan: #38bdf8;
+      --amber: #f59e0b;
+      --emerald: #10b981;
+      --rose: #f43f5e;
+      --violet: #a78bfa;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+      --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body { height: 100%; }
+    body {
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      background-image:
+        linear-gradient(to right, rgba(56, 189, 248, 0.045) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(56, 189, 248, 0.045) 1px, transparent 1px);
+      background-size: 32px 32px;
+      line-height: 1.5;
+      overflow-x: hidden;
+    }
+
+    /* Scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--border-hi); border-radius: 4px; }
+
+    /* Layout Shell */
+    .app-shell { display: flex; min-height: 100vh; }
+    .mobile-bar {
+      display: none;
+      position: sticky; top: 0; z-index: 40;
+      background: rgba(11, 17, 32, 0.96);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 16px;
+      align-items: center; justify-content: space-between;
+    }
+    .sidebar-backdrop {
+      display: none; position: fixed; inset: 0;
+      background: rgba(0, 0, 0, 0.6); z-index: 45;
+    }
+    .sidebar {
+      width: 280px; flex-shrink: 0;
+      background: rgba(13, 20, 37, 0.97);
+      border-right: 1px solid var(--border);
+      display: flex; flex-direction: column;
+      position: sticky; top: 0; height: 100vh;
+      z-index: 50; transition: transform 0.2s ease;
+    }
+    .sidebar-head { padding: 18px 18px 14px; border-bottom: 1px solid var(--border); }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon {
+      width: 36px; height: 36px; border-radius: 10px;
+      background: linear-gradient(135deg, #38bdf8, #6366f1);
+      display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-weight: 800; color: #fff; font-size: 14px;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.25);
+    }
+    .brand h1 { font-size: 14px; font-weight: 800; color: #fff; }
+    .brand p { font-size: 11px; color: var(--cyan); font-family: var(--mono); }
+    .prog-wrap { margin-top: 12px; }
+    .prog-row { display: flex; justify-content: space-between; font-size: 11px; font-family: var(--mono); margin-bottom: 5px; }
+    .prog-track { height: 7px; background: var(--border); border-radius: 99px; overflow: hidden; }
+    .prog-fill { height: 100%; background: linear-gradient(90deg, var(--cyan), var(--emerald)); transition: width 0.4s ease; }
+
+    .sidebar-nav { flex: 1; overflow-y: auto; padding: 12px; }
+    .nav-group { margin-bottom: 16px; }
+    .nav-group-title {
+      font-size: 10px; font-family: var(--mono); font-weight: 700;
+      text-transform: uppercase; letter-spacing: 0.08em; color: var(--dim);
+      padding: 0 8px 6px;
+    }
+    .nav-btn {
+      width: 100%; text-align: left; background: transparent;
+      border: 1px solid transparent; border-radius: 10px;
+      padding: 9px 10px; margin-bottom: 4px; cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      color: var(--text); transition: all 0.15s ease;
+    }
+    .nav-btn:hover { background: rgba(30, 41, 59, 0.65); }
+    .nav-btn.active {
+      background: rgba(56, 189, 248, 0.14);
+      border-color: rgba(56, 189, 248, 0.42);
+      color: #bae6fd;
+    }
+    .nav-btn .t { font-size: 12px; font-weight: 600; }
+    .nav-btn .f { font-size: 10px; font-family: var(--mono); color: var(--dim); }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--border-hi); flex-shrink: 0; }
+    .dot.active { background: var(--cyan); }
+    .check-badge {
+      width: 18px; height: 18px; border-radius: 50%;
+      background: rgba(16, 185, 129, 0.2); color: var(--emerald);
+      font-size: 11px; font-weight: 800; display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    .main-stage { flex: 1; min-width: 0; padding: 24px; max-width: 1280px; margin: 0 auto; width: 100%; }
+    .stack { display: flex; flex-direction: column; gap: 20px; }
+
+    /* Cards & Grids */
+    .card {
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 16px; padding: 20px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.28);
+    }
+    .inner-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px;
+    }
+    .split-grid { display: grid; grid-template-columns: 7fr 5fr; gap: 18px; }
+    .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+    .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+    .grid-4 { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+    .flex-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .flex-between { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+
+    /* Typography & Badges */
+    .badge {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 3px 9px; border-radius: 99px; font-size: 11px; font-family: var(--mono); font-weight: 600;
+      border: 1px solid var(--border-hi); background: rgba(30, 41, 59, 0.7); color: var(--text);
+    }
+    .badge-cyan { background: rgba(56, 189, 248, 0.14); border-color: rgba(56, 189, 248, 0.35); color: var(--cyan); }
+    .badge-amber { background: rgba(245, 158, 11, 0.14); border-color: rgba(245, 158, 11, 0.35); color: var(--amber); }
+    .badge-emerald { background: rgba(16, 185, 129, 0.14); border-color: rgba(16, 185, 129, 0.35); color: var(--emerald); }
+    .badge-rose { background: rgba(244, 63, 94, 0.14); border-color: rgba(244, 63, 94, 0.35); color: var(--rose); }
+    .badge-violet { background: rgba(167, 139, 250, 0.14); border-color: rgba(167, 139, 250, 0.35); color: var(--violet); }
+
+    h2.mod-title { font-size: 22px; font-weight: 800; color: #fff; margin: 6px 0 10px; }
+    .sec-label { font-size: 11px; font-family: var(--mono); text-transform: uppercase; letter-spacing: 0.06em; color: var(--cyan); font-weight: 700; margin-bottom: 10px; }
+
+    /* Buttons & Inputs */
+    .btn {
+      padding: 7px 12px; border-radius: 9px; font-size: 12px; font-weight: 600;
+      border: 1px solid var(--border-hi); background: #1e293b; color: var(--text);
+      cursor: pointer; transition: all 0.15s ease; font-family: var(--sans);
+    }
+    .btn:hover { background: #293548; }
+    .btn-mono { font-family: var(--mono); }
+    .btn-primary { background: var(--cyan); color: #082f49; border-color: var(--cyan); font-weight: 700; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-amber { background: rgba(245, 158, 11, 0.18); color: #fcd34d; border-color: rgba(245, 158, 11, 0.45); }
+    .btn-emerald { background: rgba(16, 185, 129, 0.18); color: #6ee7b7; border-color: rgba(16, 185, 129, 0.45); }
+    .btn-rose { background: rgba(244, 63, 94, 0.18); color: #fda4af; border-color: rgba(244, 63, 94, 0.45); }
+    .btn-violet { background: rgba(167, 139, 250, 0.18); color: #ddd6fe; border-color: rgba(167, 139, 250, 0.45); }
+
+    input[type="text"], input[type="number"], select {
+      background: var(--bg); border: 1px solid var(--border-hi); color: #fff;
+      border-radius: 8px; padding: 7px 10px; font-family: var(--mono); font-size: 13px;
+      outline: none; width: 100%;
+    }
+    input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: var(--cyan); }
+    input[type="range"] { width: 100%; accent-color: var(--cyan); cursor: pointer; }
+
+    /* Code Panel */
+    .code-box {
+      background: var(--bg); border: 1px solid var(--border);
+      border-radius: 12px; padding: 10px 0; overflow-x: auto;
+      font-family: var(--mono); font-size: 12.5px; line-height: 1.65;
+    }
+    .code-line {
+      display: flex; gap: 12px; padding: 1px 12px;
+      border-left: 3px solid transparent; transition: background 0.18s;
+    }
+    .code-line.active { background: rgba(56, 189, 248, 0.14); border-left-color: var(--cyan); }
+    .code-line.err { background: rgba(244, 63, 94, 0.18); border-left-color: var(--rose); }
+    .ln { color: #475569; width: 20px; text-align: right; user-select: none; flex-shrink: 0; }
+    .kw { color: #c084fc; font-weight: 600; }
+    .fn { color: #7dd3fc; }
+    .str { color: #6ee7b7; }
+    .num { color: #fcd34d; }
+    .cmt { color: #64748b; font-style: italic; }
+
+    /* Pitfalls & Self-Check */
+    .pitfall-box {
+      background: rgba(136, 19, 55, 0.16); border: 1px solid rgba(244, 63, 94, 0.32);
+      border-radius: 14px; padding: 16px 18px;
+    }
+    .pitfall-box ul { margin-left: 18px; font-size: 13px; color: #cbd5e1; display: flex; flex-direction: column; gap: 6px; }
+    .pitfall-box code, .self-check code {
+      font-family: var(--mono); font-size: 12px; background: rgba(15, 23, 42, 0.85);
+      padding: 1px 5px; border-radius: 4px; color: #7dd3fc;
+    }
+
+    /* Animations */
+    @keyframes shake {
+      0%, 100% { transform: translateX(0); }
+      20%, 60% { transform: translateX(-6px); }
+      40%, 80% { transform: translateX(6px); }
+    }
+    .shake { animation: shake 0.38s ease; }
+
+    canvas { display: block; width: 100%; border-radius: 10px; }
+
+    /* Responsive */
+    @media (max-width: 1024px) {
+      .split-grid { grid-template-columns: 1fr; }
+    }
+    @media (max-width: 860px) {
+      .mobile-bar { display: flex; }
+      .sidebar { position: fixed; left: 0; top: 0; transform: translateX(-100%); }
+      .sidebar.open { transform: translateX(0); }
+      .sidebar-backdrop.open { display: block; }
+      .main-stage { padding: 14px; }
+      .grid-3, .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Mobile Header -->
+  <header class="mobile-bar">
+    <div class="flex-row">
+      <button id="menuBtn" class="btn btn-mono" aria-label="Menu">☰</button>
+      <div>
+        <div style="font-size:13px;font-weight:800;color:#fff">ENG 10 · Lectures 4–6</div>
+        <div id="mobTopic" style="font-size:11px;font-family:var(--mono);color:var(--muted)">4-1-lists-basics</div>
+      </div>
+    </div>
+    <span id="mobProg" class="badge badge-emerald">0/10</span>
+  </header>
+
+  <div class="app-shell">
+    <div id="backdrop" class="sidebar-backdrop"></div>
+
+    <!-- Sidebar -->
+    <aside id="sidebar" class="sidebar">
+      <div class="sidebar-head">
+        <div class="brand">
+          <div class="brand-icon">&lt;/&gt;</div>
+          <div>
+            <h1>Engineering 10</h1>
+            <p>Lectures 4–6 Animated Lab</p>
+          </div>
+        </div>
+        <div class="prog-wrap">
+          <div class="prog-row">
+            <span style="color:var(--muted)">Lab Mastery</span>
+            <span id="progText" style="color:var(--emerald);font-weight:700">0 / 10 Solved</span>
+          </div>
+          <div class="prog-track"><div id="progFill" class="prog-fill" style="width:0%"></div></div>
+        </div>
+      </div>
+      <nav id="sidebarNav" class="sidebar-nav"></nav>
+      <div style="padding:12px 16px;border-top:1px solid var(--border);font-size:11px;font-family:var(--mono);color:var(--dim);display:flex;justify-content:space-between;">
+        <span>Offline-Ready</span>
+        <span style="color:var(--cyan)">Zero CDNs</span>
+      </div>
+    </aside>
+
+    <!-- Main Stage -->
+    <main class="main-stage">
+      <div id="stage" class="stack"></div>
+    </main>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CORE STATE & UTILITIES
+    // =========================================================================
+    const appState = {
+      currentId: '4-1',
+      done: JSON.parse(localStorage.getItem('eng10_l456_done') || '{}'),
+      rafs: [],
+      timers: []
+    };
+
+    function clearLoops() {
+      appState.rafs.forEach(id => cancelAnimationFrame(id));
+      appState.rafs = [];
+      appState.timers.forEach(id => clearInterval(id));
+      appState.timers = [];
+    }
+
+    function startRAF(fn) {
+      let alive = true;
+      function tick(ts) {
+        if (!alive) return;
+        fn(ts);
+        const id = requestAnimationFrame(tick);
+        appState.rafs.push(id);
+      }
+      appState.rafs.push(requestAnimationFrame(tick));
+      return () => { alive = false; };
+    }
+
+    function setupCanvas(canvas, h = 220) {
+      const dpr = window.devicePixelRatio || 1;
+      const w = Math.max(280, canvas.parentElement.getBoundingClientRect().width - 2);
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      canvas.style.height = h + 'px';
+      const ctx = canvas.getContext('2d');
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      return { ctx, w, h };
+    }
+
+    function hlPy(line) {
+      const esc = line.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      const idx = esc.indexOf('#');
+      let c = idx >= 0 ? esc.slice(0, idx) : esc;
+      const cmt = idx >= 0 ? `<span class="cmt">${esc.slice(idx)}</span>` : '';
+      c = c.replace(/(f?"[^"]*"|f?'[^']*')/g, '<span class="str">$1</span>');
+      c = c.replace(/\b(def|return|import|from|for|in|if|else|elif|while|break|continue|del|pass|None|True|False|and|or|not|is)\b/g, '<span class="kw">$1</span>');
+      c = c.replace(/\b(print|len|min|max|sum|sorted|range|enumerate|zip|type|list|tuple|abs)\b(?=\()/g, '<span class="fn">$1</span>');
+      c = c.replace(/\b(\d+\.?\d*)\b/g, '<span class="num">$1</span>');
+      return c + cmt;
+    }
+
+    function renderCode(lines, active = -1, err = -1) {
+      return lines.map((l, i) => {
+        const n = i + 1;
+        const cls = n === err ? 'code-line err' : (n === active ? 'code-line active' : 'code-line');
+        return `<div class="${cls}" data-ln="${n}"><span class="ln">${n}</span><span style="white-space:pre">${hlPy(l)}</span></div>`;
+      }).join('');
+    }
+
+    function markDone(id) {
+      appState.done[id] = true;
+      localStorage.setItem('eng10_l456_done', JSON.stringify(appState.done));
+      renderSidebar();
+      updateProgress();
+    }
+
+    function updateProgress() {
+      const n = Object.keys(appState.done).length;
+      document.getElementById('progText').textContent = `${n} / ${MODULES.length} Solved`;
+      document.getElementById('progFill').style.width = `${(n / MODULES.length) * 100}%`;
+      document.getElementById('mobProg').textContent = `${n}/${MODULES.length}`;
+    }
+
+    // =========================================================================
+    // MODULE DEFINITIONS (10 NOTEBOOKS: LECTURES 4, 5, 6)
+    // =========================================================================
+    const MODULES = [
+      {
+        id: '4-1', lec: 4, file: '4-1-lists-basics.ipynb', short: 'Lists: Basics & Methods',
+        title: 'Lists: Creation, Indexing, and Methods',
+        objectives: ['0-based & negative indexing', 'append vs extend & sort vs sorted', 'Acceptance sampling with min/max/sum'],
+        pitfalls: [
+          '<strong><code>lst = lst.append(x)</code> sets <code>lst</code> to <code>None</code>!</strong> Mutating methods like <code>append</code> and <code>sort</code> modify in place and return <code>None</code>.',
+          '<strong><code>append([4,5])</code> vs <code>extend([4,5])</code>:</strong> <code>append</code> adds the list as ONE nested element; <code>extend</code> unpacks each item.',
+          '<strong><code>IndexError</code>:</strong> Valid positive indices are <code>0</code> through <code>len(lst) - 1</code>.'
+        ],
+        check: {
+          title: 'Self-Check: append() Nesting & Length',
+          prompt: 'After running <code>data = [10, 20, 30]; data.append([40, 50])</code>, what is <code>len(data)</code>?',
+          fields: [{ id: 'f1', label: 'len(data)', placeholder: 'int', expected: 4 }],
+          steps: [
+            '<code>append()</code> always adds its argument as a <strong>single</strong> element at the end.',
+            'So <code>data</code> becomes <code>[10, 20, 30, [40, 50]]</code> — 3 integers plus 1 nested list = <strong>4</strong> items.'
+          ]
+        }
+      },
+      {
+        id: '4-2', lec: 4, file: '4-2-lists-slicing.ipynb', short: 'Slicing, Copy & Mutation',
+        title: 'Lists: Slicing, Copying, and Mutation',
+        objectives: ['lst[start:stop:step] (stop exclusive)', 'Aliasing vs copying (lst[:])', 'Mutable default argument trap'],
+        pitfalls: [
+          '<strong><code>stop</code> is exclusive:</strong> <code>lst[2:5]</code> returns indices 2, 3, 4 — never 5.',
+          '<strong><code>alias = original</code> is NOT a copy:</strong> Both names point to the same list in memory. Use <code>original[:]</code>.',
+          '<strong>Never use <code>history=[]</code> as a default:</strong> The list is created once at <code>def</code> time and shared across all calls.'
+        ],
+        check: {
+          title: 'Self-Check: Negative-Step Slicing',
+          prompt: 'Given <code>xs = [0, 1, 2, 3, 4, 5]</code>, write the slice (inside brackets, e.g. <code>4::-2</code>) that produces <code>[4, 2, 0]</code>.',
+          fields: [{ id: 'f1', label: 'xs[ ??? ]', placeholder: 'e.g. 4::-2', expectedAny: ['4::-2', '-2::-2', 'xs[4::-2]', 'xs[-2::-2]'] }],
+          steps: [
+            'Start at index <code>4</code> (value 4), omit <code>stop</code> so it reaches index 0 inclusively, and use step <code>-2</code>.',
+            '<code>xs[4::-2]</code> (or <code>xs[-2::-2]</code>) yields <strong>[4, 2, 0]</strong>.'
+          ]
+        }
+      },
+      {
+        id: '4-3', lec: 4, file: '4-3-tuples.ipynb', short: 'Tuples & Unpacking',
+        title: 'Tuples: Fixed Groups of Values',
+        objectives: ['Immutability & TypeError protection', 'Single-item comma: (5,) vs (5)', 'Packing, unpacking & list of tuples'],
+        pitfalls: [
+          '<strong><code>(5)</code> is an <code>int</code>, not a tuple:</strong> The comma makes the tuple — write <code>(5,)</code>.',
+          '<strong>Tuples are immutable:</strong> <code>t[0] = 1</code> raises <code>TypeError</code>; build a new tuple instead.',
+          '<strong>Unpacking mismatch:</strong> <code>a, b = (1, 2, 3)</code> raises <code>ValueError</code>.'
+        ],
+        check: {
+          title: 'Self-Check: Single-Item Tuple & Immutability',
+          prompt: '1) What is <code>type((7)).__name__</code>? 2) What is <code>type((7,)).__name__</code>? 3) What error does <code>t = (1, 2, 3); t[1] = 5</code> raise?',
+          fields: [
+            { id: 'f1', label: 'type((7)).__name__', placeholder: 'int or tuple', expectedStr: 'int' },
+            { id: 'f2', label: 'type((7,)).__name__', placeholder: 'int or tuple', expectedStr: 'tuple' },
+            { id: 'f3', label: 'Error name', placeholder: 'e.g. TypeError', expectedStr: 'TypeError' }
+          ],
+          steps: [
+            'Without a trailing comma, <code>(7)</code> is just parentheses around an <strong>int</strong>.',
+            'With a trailing comma, <code>(7,)</code> is a 1-item <strong>tuple</strong>.',
+            'Attempting item assignment on an immutable tuple raises <strong>TypeError</strong>.'
+          ]
+        }
+      },
+      {
+        id: '5-1', lec: 5, file: '5-1-fstrings.ipynb', short: 'f-Strings & Tables',
+        title: 'f-Strings: Formatted Output for Engineers',
+        objectives: ['Fixed-point, scientific & % formats', 'Width, alignment (< > ^) & zero-pad', 'Clean engineering tables'],
+        pitfalls: [
+          '<strong>Forgetting the <code>f</code> prefix:</strong> <code>"{x:.2f}"</code> prints literal braces.',
+          '<strong>Width is a minimum, not a maximum:</strong> Large values expand past the width rather than truncating.',
+          '<strong><code>d</code> vs <code>f</code>:</strong> Using <code>:5d</code> on a float raises <code>ValueError</code>.'
+        ],
+        check: {
+          title: 'Self-Check: Width & Alignment Padding',
+          prompt: 'How many leading spaces are in <code>f"{3.14159:7.2f}"</code>, and how many trailing spaces are in <code>f"{3.14159:<7.2f}"</code>?',
+          fields: [
+            { id: 'f1', label: 'Leading spaces in :7.2f', placeholder: 'int', expected: 3 },
+            { id: 'f2', label: 'Trailing spaces in :<7.2f', placeholder: 'int', expected: 3 }
+          ],
+          steps: [
+            '<code>3.14159</code> formatted with <code>.2f</code> is <code>"3.14"</code> (4 characters).',
+            'Total width is <code>7</code>, so <code>7 - 4 = 3</code> spaces are added: <strong>3</strong> leading spaces for right-aligned <code>:7.2f</code>, and <strong>3</strong> trailing spaces for left-aligned <code>:&lt;7.2f</code>.'
+          ]
+        }
+      },
+      {
+        id: '5-2', lec: 5, file: '5-2-datetime-basics.ipynb', short: 'datetime & timedelta',
+        title: 'The datetime Module: Dates, Times, and Durations',
+        objectives: ['datetime, date, time & timedelta', 'strftime() vs strptime()', 'total_seconds() vs .seconds'],
+        pitfalls: [
+          '<strong><code>.seconds</code> is NOT total seconds!</strong> For 2 days + 30 min, <code>.seconds</code> is only <code>1800</code>. Always use <code>.total_seconds()</code>.',
+          '<strong><code>%m</code> vs <code>%M</code>:</strong> <code>%m</code> is month; <code>%M</code> is minutes.',
+          '<strong>No <code>months</code> in <code>timedelta</code>:</strong> Months vary in length (28–31 days).'
+        ],
+        check: {
+          title: 'Self-Check: .seconds vs .total_seconds()',
+          prompt: 'For a <code>timedelta(days=2, minutes=30)</code>, what are <code>delta.seconds</code> and <code>delta.total_seconds()</code>?',
+          fields: [
+            { id: 'f1', label: 'delta.seconds', placeholder: 'int', expected: 1800 },
+            { id: 'f2', label: 'delta.total_seconds()', placeholder: 'int', expected: 174600 }
+          ],
+          steps: [
+            '<code>delta.seconds</code> only holds the within-day remainder: <code>30 * 60 = 1800</code> seconds.',
+            '<code>delta.total_seconds()</code> includes the 2 days: <code>2 * 86400 + 1800 = 174600</code> seconds.'
+          ]
+        }
+      },
+      {
+        id: '5-3', lec: 5, file: '5-3-lists-2d.ipynb', short: '2D Lists & Aliasing',
+        title: 'Two-Dimensional Lists: Lists of Lists',
+        objectives: ['Double indexing grid[r][c]', 'Rows vs column extraction', 'Avoiding the [[0]*3]*3 trap'],
+        pitfalls: [
+          '<strong><code>[[0] * 3] * 3</code> aliases ONE row 3 times:</strong> Changing <code>bad[0][0]</code> changes all 3 rows!',
+          '<strong>Row first, then column:</strong> Use <code>grid[r][c]</code>, never <code>grid[r, c]</code> (that is NumPy only).',
+          '<strong>Shallow row slices:</strong> <code>rows[1:]</code> copies the outer list, but inner row lists are still shared.'
+        ],
+        check: {
+          title: 'Self-Check: 2D Indexing & Shape',
+          prompt: 'Given <code>grid = [[1,2,3], [4,5,6], [7,8,9]]</code>, what are <code>grid[1][2]</code> and <code>len(grid)</code>?',
+          fields: [
+            { id: 'f1', label: 'grid[1][2]', placeholder: 'int', expected: 6 },
+            { id: 'f2', label: 'len(grid)', placeholder: 'int', expected: 3 }
+          ],
+          steps: [
+            '<code>grid[1]</code> is row 1: <code>[4, 5, 6]</code>. Index <code>[2]</code> of that row is <strong>6</strong>.',
+            '<code>len(grid)</code> counts the outer rows → <strong>3</strong>.'
+          ]
+        }
+      },
+      {
+        id: '6-1', lec: 6, file: '6-1-for-loops.ipynb', short: 'for Loops & range()',
+        title: 'for Loops, range(), enumerate(), and zip()',
+        objectives: ['Iterating sequences & range()', 'enumerate() and zip()', 'break, continue & for...else'],
+        pitfalls: [
+          '<strong><code>range(1, 10)</code> stops at 9:</strong> Stop is exclusive; use <code>range(1, 11)</code> for 1 through 10.',
+          '<strong><code>zip()</code> stops at the shorter list:</strong> Extra items in the longer list are silently ignored.',
+          '<strong><code>for ... else:</code></strong> The <code>else</code> block runs ONLY if the loop finished without hitting <code>break</code>.'
+        ],
+        check: {
+          title: 'Self-Check: range() & Loop Variable',
+          prompt: '1) What is the stop argument in <code>range(1, ?)</code> to count 1 through 10? 2) After <code>for i in range(3): pass</code>, what is <code>i</code>?',
+          fields: [
+            { id: 'f1', label: 'Stop arg for 1..10', placeholder: 'int', expected: 11 },
+            { id: 'f2', label: 'Final value of i', placeholder: 'int', expected: 2 }
+          ],
+          steps: [
+            'Because <code>range</code> stop is exclusive, <code>range(1, 11)</code> produces <code>1, 2, ..., 10</code>.',
+            '<code>range(3)</code> yields <code>0, 1, 2</code>, so after the loop finishes, <code>i</code> remains <strong>2</strong>.'
+          ]
+        }
+      },
+      {
+        id: '6-2', lec: 6, file: '6-2-nested-loops.ipynb', short: 'Nested Loops & Sweeps',
+        title: 'Nested Loops: A Loop Inside a Loop',
+        objectives: ['Multiplicative pass count (M × N)', 'Parameter sweeps & optimization', 'Inner break vs outer loop'],
+        pitfalls: [
+          '<strong><code>break</code> exits ONLY the inner loop:</strong> The outer loop continues to its next iteration.',
+          '<strong>Multiplicative cost:</strong> 1,000 × 1,000 = 1,000,000 inner passes!',
+          '<strong>Don\'t reuse loop variable names:</strong> Use <code>i, j</code> or <code>D, t</code>, never <code>i</code> for both.'
+        ],
+        check: {
+          title: 'Self-Check: Execution Count & break Scope',
+          prompt: '1) If an outer loop runs 5 times and an inner loop runs 7 times, how many times does the inner body run? 2) Does <code>break</code> inside the inner loop exit <code>inner</code>, <code>outer</code>, or <code>both</code>?',
+          fields: [
+            { id: 'f1', label: 'Total inner passes', placeholder: 'int', expected: 35 },
+            { id: 'f2', label: 'break exits (inner/outer/both)', placeholder: 'inner', expectedStr: 'inner' }
+          ],
+          steps: [
+            'Total inner executions = <code>5 * 7</code> = <strong>35</strong>.',
+            '<code>break</code> always exits only the nearest enclosing (<strong>inner</strong>) loop.'
+          ]
+        }
+      },
+      {
+        id: '6-3', lec: 6, file: '6-3-list-comprehensions.ipynb', short: 'List Comprehensions',
+        title: 'List Comprehensions: Building Lists in One Line',
+        objectives: ['[expr for x in iterable]', 'Filter (trailing if) vs if/else (front)', 'Generator expressions in sum()/max()'],
+        pitfalls: [
+          '<strong>Filter runs FIRST:</strong> In <code>[f(x) for x in xs if x > 0]</code>, <code>f(x)</code> is only called for items passing the filter.',
+          '<strong>Trailing <code>if</code> filters; front <code>if/else</code> transforms:</strong> Don\'t confuse the two positions.',
+          '<strong>Don\'t use comprehensions for <code>print()</code>:</strong> It builds a useless list of <code>None</code>s.'
+        ],
+        check: {
+          title: 'Self-Check: Filter Order & Expression Count',
+          prompt: 'In <code>[hoop_stress(p, D, t) for t in [1.0, 2.0, 3.0, 4.0] if t > 2.0]</code>, how many times is <code>hoop_stress</code> called?',
+          fields: [{ id: 'f1', label: 'Number of calls', placeholder: 'int', expected: 2 }],
+          steps: [
+            'The filter <code>if t > 2.0</code> runs first on each item: only <code>3.0</code> and <code>4.0</code> pass.',
+            'Therefore <code>hoop_stress</code> is called only <strong>2</strong> times.'
+          ]
+        }
+      },
+      {
+        id: '6-4', lec: 6, file: '6-4-lists-2d-loops.ipynb', short: 'Looping Over 2D Lists',
+        title: 'Looping Over 2D Lists & Comprehensions',
+        objectives: ['Row & column statistics', 'Safe [[0]*3 for _ in range(3)]', 'Diagonal, flatten & transpose'],
+        pitfalls: [
+          '<strong>Column extraction requires a comprehension:</strong> <code>[row[c] for row in grid]</code>.',
+          '<strong>Safe zero grid:</strong> Always use <code>[[0] * cols for _ in range(rows)]</code> to create independent rows.',
+          '<strong>Flatten order:</strong> <code>[x for row in grid for x in row]</code> reads outer loop first, inner loop second.'
+        ],
+        check: {
+          title: 'Self-Check: Nested 2D Comprehension',
+          prompt: 'What does <code>[[i + j for j in range(3)] for i in range(3)][2][1]</code> evaluate to?',
+          fields: [{ id: 'f1', label: 'Result value', placeholder: 'int', expected: 3 }],
+          steps: [
+            'Row <code>i = 2</code> is <code>[2+0, 2+1, 2+2] = [2, 3, 4]</code>.',
+            'Column <code>j = 1</code> of row 2 is <code>2 + 1</code> = <strong>3</strong>.'
+          ]
+        }
+      }
+    ];
+
+    // =========================================================================
+    // NAVIGATION & SHELL
+    // =========================================================================
+    function renderSidebar() {
+      const nav = document.getElementById('sidebarNav');
+      const groups = [
+        { lec: 4, label: 'Lecture 4: Lists & Tuples' },
+        { lec: 5, label: 'Lecture 5: f-Strings, Dates & 2D' },
+        { lec: 6, label: 'Lecture 6: Loops & Comprehensions' }
+      ];
+      nav.innerHTML = groups.map(g => {
+        const items = MODULES.filter(m => m.lec === g.lec);
+        return `<div class="nav-group">
+          <div class="nav-group-title">${g.label}</div>
+          ${items.map(m => {
+            const act = m.id === appState.currentId;
+            const done = !!appState.done[m.id];
+            return `<button class="nav-btn ${act ? 'active' : ''}" onclick="selectMod('${m.id}')">
+              <div><div class="t">${m.id} · ${m.short}</div><div class="f">${m.file}</div></div>
+              ${done ? '<span class="check-badge">✓</span>' : `<span class="dot ${act ? 'active' : ''}"></span>`}
+            </button>`;
+          }).join('')}
+        </div>`;
+      }).join('');
+    }
+
+    function selectMod(id) {
+      clearLoops();
+      appState.currentId = id;
+      const m = MODULES.find(x => x.id === id);
+      document.getElementById('mobTopic').textContent = m.file;
+      closeDrawer();
+      renderSidebar();
+      renderModule(m);
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    const sb = document.getElementById('sidebar');
+    const bd = document.getElementById('backdrop');
+    document.getElementById('menuBtn').onclick = () => { sb.classList.add('open'); bd.classList.add('open'); };
+    function closeDrawer() { sb.classList.remove('open'); bd.classList.remove('open'); }
+    bd.onclick = closeDrawer;
+
+    // =========================================================================
+    // SELF-CHECK COMPONENT
+    // =========================================================================
+    function buildCheckHTML(m) {
+      const c = m.check;
+      const done = !!appState.done[m.id];
+      return `
+        <section class="card self-check" style="${done ? 'border-color:rgba(16,185,129,0.45)' : ''}">
+          <div class="flex-between" style="margin-bottom:8px">
+            <div class="flex-row">
+              <span class="badge badge-amber">Self-Check</span>
+              <h3 style="font-size:15px;font-weight:700;color:#fff">${c.title}</h3>
+            </div>
+            ${done ? '<span class="badge badge-emerald">✓ Completed</span>' : ''}
+          </div>
+          <p style="font-size:13.5px;color:#cbd5e1;margin-bottom:14px">${c.prompt}</p>
+          <div class="grid-${Math.min(c.fields.length, 3)}" style="margin-bottom:14px">
+            ${c.fields.map(f => `
+              <div>
+                <label style="display:block;font-size:11px;font-family:var(--mono);color:var(--muted);margin-bottom:4px">${f.label}</label>
+                <input id="chk_${f.id}" type="text" placeholder="${f.placeholder}" />
+              </div>`).join('')}
+          </div>
+          <div class="flex-row">
+            <button class="btn btn-primary" onclick="verifyCheck('${m.id}')">Check Answer</button>
+            <button class="btn" onclick="document.getElementById('chkSteps').style.display = document.getElementById('chkSteps').style.display==='block'?'none':'block'">Show Step-by-Step</button>
+            <span id="chkMsg" style="font-size:13px;font-weight:600"></span>
+          </div>
+          <div id="chkSteps" class="inner-box" style="display:none;margin-top:14px">
+            <div class="sec-label" style="margin-bottom:6px">Step-by-Step Solution</div>
+            <ul style="margin-left:18px;font-size:13px;color:#cbd5e1;display:flex;flex-direction:column;gap:5px">
+              ${c.steps.map(s => `<li>${s}</li>`).join('')}
+            </ul>
+          </div>
+        </section>`;
+    }
+
+    function verifyCheck(id) {
+      const m = MODULES.find(x => x.id === id);
+      let okAll = true;
+      m.check.fields.forEach(f => {
+        const el = document.getElementById('chk_' + f.id);
+        const raw = (el.value || '').trim();
+        let ok = false;
+        if (f.expectedAny) {
+          ok = f.expectedAny.some(ans => raw.replace(/\s+/g, '') === ans);
+        } else if (f.expectedStr !== undefined) {
+          ok = raw.replace(/^['"]|['"]$/g, '').toLowerCase() === f.expectedStr.toLowerCase();
+        } else {
+          const num = parseFloat(raw);
+          ok = !isNaN(num) && Math.abs(num - f.expected) <= (f.tol || 0.01);
+        }
+        el.style.borderColor = ok ? 'var(--emerald)' : 'var(--rose)';
+        if (!ok) okAll = false;
+      });
+      const msg = document.getElementById('chkMsg');
+      if (okAll) {
+        msg.style.color = 'var(--emerald)';
+        msg.textContent = '✓ Correct! Module marked complete.';
+        markDone(id);
+      } else {
+        msg.style.color = 'var(--rose)';
+        msg.textContent = '✗ Not quite — check highlighted inputs or view Step-by-Step.';
+      }
+    }
+
+    // =========================================================================
+    // RENDER MODULE SHELL & DISPATCH
+    // =========================================================================
+    function renderModule(m) {
+      document.getElementById('stage').innerHTML = `
+        <header class="card">
+          <div class="flex-row">
+            <span class="badge badge-cyan">${m.file}</span>
+            <span class="badge">Lecture ${m.lec}</span>
+          </div>
+          <h2 class="mod-title">${m.title}</h2>
+          <div class="flex-row">${m.objectives.map(o => `<span class="badge">✦ ${o}</span>`).join('')}</div>
+        </header>
+        <div id="ws"></div>
+        <section class="pitfall-box">
+          <div class="sec-label" style="color:var(--rose)">⚠ Common Pitfalls</div>
+          <ul>${m.pitfalls.map(p => `<li>${p}</li>`).join('')}</ul>
+        </section>
+        ${buildCheckHTML(m)}
+      `;
+      const mountMap = {
+        '4-1': mount4_1, '4-2': mount4_2, '4-3': mount4_3,
+        '5-1': mount5_1, '5-2': mount5_2, '5-3': mount5_3,
+        '6-1': mount6_1, '6-2': mount6_2, '6-3': mount6_3, '6-4': mount6_4
+      };
+      mountMap[m.id]();
+    }
+
+    // =========================================================================
+    // 4-1: LISTS BASICS
+    // =========================================================================
+    function mount4_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'methods';
+      let items = ['WO-101', 'WO-102', 'WO-103'];
+      let lastAction = 'work_orders = ["WO-101", "WO-102", "WO-103"]';
+      let lastRet = '';
+      let extraBox = null;
+      const shafts = [25.01, 24.97, 25.03, 24.94, 25.02, 25.00, 24.98, 25.06, 24.99, 25.04];
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='methods'?'btn-primary':''}" id="t41m">1. Indexed Boxes & Methods</button>
+                <button class="btn ${tab==='cmp'?'btn-primary':''}" id="t41c">2. append() vs extend()</button>
+                <button class="btn ${tab==='samp'?'btn-primary':''}" id="t41s">3. Acceptance Sampling</button>
+              </div>
+              ${tab === 'methods' ? `
+                <div class="inner-box" style="overflow-x:auto">
+                  <div style="font-size:11px;font-family:var(--mono);color:var(--muted);margin-bottom:10px">len(work_orders) = <strong style="color:var(--cyan)">${items.length}</strong></div>
+                  <div style="display:flex;gap:8px;min-height:92px;align-items:center">
+                    ${items.length === 0 ? '<span style="font-family:var(--mono);color:var(--dim)">[] (empty list)</span>' :
+                      items.map((v, i) => `
+                        <div style="display:flex;flex-direction:column;align-items:center;gap:4px">
+                          <span style="font-size:10px;font-family:var(--mono);color:var(--cyan)">[${i}]</span>
+                          <div style="padding:10px 12px;border-radius:8px;background:#1e293b;border:1px solid var(--cyan);font-family:var(--mono);font-size:12px;font-weight:700;color:#fff;white-space:nowrap">"${v}"</div>
+                          <span style="font-size:10px;font-family:var(--mono);color:var(--amber)">[${i - items.length}]</span>
+                        </div>`).join('')}
+                  </div>
+                </div>
+                <div class="flex-row">
+                  <button class="btn btn-mono btn-emerald" id="bApp">.append("WO-104")</button>
+                  <button class="btn btn-mono btn-cyan" id="bIns">.insert(0, "RUSH")</button>
+                  <button class="btn btn-mono btn-amber" id="bPop">.pop(0)</button>
+                  <button class="btn btn-mono btn-rose" id="bRem">.remove("WO-102")</button>
+                  <button class="btn btn-mono btn-violet" id="bSort">.sort() [in-place]</button>
+                  <button class="btn btn-mono" id="bSorted">sorted() [new]</button>
+                  <button class="btn btn-mono" id="bDel">del lst[0]</button>
+                  <button class="btn btn-mono" id="bClr">.clear()</button>
+                  <button class="btn" id="bRst">Reset</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--cyan)">&gt;&gt;&gt; ${lastAction}</div>
+                  ${lastRet ? `<div style="color:var(--amber);margin-top:4px">${lastRet}</div>` : ''}
+                  ${extraBox ? `<div style="color:var(--emerald);margin-top:4px">New sorted list: ${JSON.stringify(extraBox)}</div>` : ''}
+                </div>
+              ` : tab === 'cmp' ? `
+                <div class="grid-2">
+                  <div class="inner-box" style="border-color:rgba(245,158,11,0.45)">
+                    <div class="sec-label" style="color:var(--amber)">b.append([4, 5]) → len = 4</div>
+                    <div class="flex-row" style="font-family:var(--mono);font-size:13px">
+                      <span class="badge">1</span><span class="badge">2</span><span class="badge">3</span>
+                      <span class="badge badge-amber" style="border-style:dashed">[4, 5] (1 item!)</span>
+                    </div>
+                  </div>
+                  <div class="inner-box" style="border-color:rgba(16,185,129,0.45)">
+                    <div class="sec-label" style="color:var(--emerald)">a.extend([20, 25]) → len = 5</div>
+                    <div class="flex-row" style="font-family:var(--mono);font-size:13px">
+                      <span class="badge">5</span><span class="badge">10</span><span class="badge">15</span>
+                      <span class="badge badge-emerald">20</span><span class="badge badge-emerald">25</span>
+                    </div>
+                  </div>
+                </div>
+              ` : `
+                <div class="inner-box"><canvas id="c41"></canvas></div>
+                <div class="grid-4" style="font-family:var(--mono);font-size:12px;text-align:center">
+                  <div class="inner-box"><div style="color:var(--muted)">min()</div><div style="color:var(--rose);font-weight:700">${Math.min(...shafts).toFixed(2)}</div></div>
+                  <div class="inner-box"><div style="color:var(--muted)">max()</div><div style="color:var(--rose);font-weight:700">${Math.max(...shafts).toFixed(2)}</div></div>
+                  <div class="inner-box"><div style="color:var(--muted)">mean</div><div style="color:var(--emerald);font-weight:700">${(shafts.reduce((a,b)=>a+b,0)/shafts.length).toFixed(3)}</div></div>
+                  <div class="inner-box"><div style="color:var(--muted)">len()</div><div style="color:var(--cyan);font-weight:700">${shafts.length}</div></div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='samp' ? [
+                'measurements = [25.01, 24.97, 25.03, 24.94,',
+                '                25.02, 25.00, 24.98, 25.06, 24.99, 25.04]',
+                'lower, upper = 24.95, 25.05',
+                'print(min(measurements) >= lower)  # False (24.94)',
+                'print(max(measurements) <= upper)  # False (25.06)',
+                'mean = sum(measurements) / len(measurements)'
+              ] : [
+                'work_orders = ["WO-101", "WO-102", "WO-103"]',
+                'work_orders.append("WO-104")      # returns None',
+                'work_orders.insert(0, "RUSH")     # front',
+                'finished = work_orders.pop(0)     # returns item',
+                'work_orders.remove("WO-102")      # first match',
+                'work_orders.sort()                # in-place -> None',
+                'new_copy = sorted(work_orders)    # returns new list'
+              ], 2)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t41m').onclick = () => { tab = 'methods'; draw(); };
+        document.getElementById('t41c').onclick = () => { tab = 'cmp'; draw(); };
+        document.getElementById('t41s').onclick = () => { tab = 'samp'; draw(); };
+
+        if (tab === 'methods') {
+          document.getElementById('bApp').onclick = () => { items.push('WO-10' + (items.length + 4)); lastAction = 'work_orders.append(...)'; lastRet = 'Return value: None (mutated in place!)'; extraBox = null; draw(); };
+          document.getElementById('bIns').onclick = () => { items.unshift('RUSH'); lastAction = 'work_orders.insert(0, "RUSH")'; lastRet = 'Return value: None'; extraBox = null; draw(); };
+          document.getElementById('bPop').onclick = () => { const p = items.shift(); lastAction = 'work_orders.pop(0)'; lastRet = p ? `Returned: "${p}"` : 'IndexError: pop from empty list'; extraBox = null; draw(); };
+          document.getElementById('bRem').onclick = () => { const idx = items.indexOf('WO-102'); if (idx >= 0) { items.splice(idx, 1); lastRet = 'Removed first "WO-102"'; } else { lastRet = 'ValueError: "WO-102" not in list!'; } lastAction = 'work_orders.remove("WO-102")'; extraBox = null; draw(); };
+          document.getElementById('bSort').onclick = () => { items.sort(); lastAction = 'res = work_orders.sort()'; lastRet = 'Sorted IN PLACE! res is None!'; extraBox = null; draw(); };
+          document.getElementById('bSorted').onclick = () => { extraBox = [...items].sort(); lastAction = 'new_copy = sorted(work_orders)'; lastRet = 'Original list unchanged; returned new sorted list.'; draw(); };
+          document.getElementById('bDel').onclick = () => { if (items.length) items.splice(0, 1); lastAction = 'del work_orders[0]'; lastRet = 'Deleted index 0'; extraBox = null; draw(); };
+          document.getElementById('bClr').onclick = () => { items = []; lastAction = 'work_orders.clear()'; lastRet = 'List emptied → []'; extraBox = null; draw(); };
+          document.getElementById('bRst').onclick = () => { items = ['WO-101', 'WO-102', 'WO-103']; lastAction = 'Reset'; lastRet = ''; extraBox = null; draw(); };
+        }
+        if (tab === 'samp') {
+          const canvas = document.getElementById('c41');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 210);
+            ctx.clearRect(0, 0, w, h);
+            const minY = 24.92, maxY = 25.08;
+            const toY = v => h - 28 - ((v - minY) / (maxY - minY)) * (h - 52);
+            // Spec band
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
+            ctx.fillRect(42, toY(25.05), w - 58, toY(24.95) - toY(25.05));
+            ctx.strokeStyle = '#10b981'; ctx.setLineDash([5, 4]);
+            ctx.beginPath();
+            ctx.moveTo(42, toY(25.05)); ctx.lineTo(w - 16, toY(25.05));
+            ctx.moveTo(42, toY(24.95)); ctx.lineTo(w - 16, toY(24.95));
+            ctx.stroke(); ctx.setLineDash([]);
+            ctx.fillStyle = '#94a3b8'; ctx.font = '10px monospace';
+            ctx.fillText('25.05', 4, toY(25.05) + 3); ctx.fillText('24.95', 4, toY(24.95) + 3);
+            shafts.forEach((v, i) => {
+              const x = 60 + (i / (shafts.length - 1)) * (w - 92);
+              const y = toY(v);
+              const ok = v >= 24.95 && v <= 25.05;
+              ctx.fillStyle = ok ? '#38bdf8' : '#f43f5e';
+              ctx.beginPath(); ctx.arc(x, y, 6, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#cbd5e1'; ctx.textAlign = 'center';
+              ctx.fillText(v.toFixed(2), x, y - 10);
+            });
+          });
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 4-2: LISTS SLICING, COPYING & MUTATION
+    // =========================================================================
+    function mount4_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'slice';
+      const temps = [21.1,21.3,21.4,21.5,21.7,22.0,22.4,22.9,23.5,24.1,24.6,24.9,25.1,25.0,24.8,24.4,23.9,23.3,22.8,22.4,22.1,21.9,21.7,21.5];
+      let sStart = 4, sStop = 14, sStep = 2;
+      let memMode = 'alias'; // alias | copy | plus
+      let badCalls = [], goodCalls = [];
+
+      function getSliceIndices() {
+        const res = [];
+        if (sStep > 0) {
+          for (let i = sStart; i < sStop && i < temps.length; i += sStep) if (i >= 0) res.push(i);
+        } else if (sStep < 0) {
+          for (let i = sStart; i > sStop && i >= 0; i += sStep) if (i < temps.length) res.push(i);
+        }
+        return res;
+      }
+
+      function draw() {
+        clearLoops();
+        const idxs = getSliceIndices();
+        const extracted = idxs.map(i => temps[i]);
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='slice'?'btn-primary':''}" id="t42s">1. 24h Soak Test Slicer</button>
+                <button class="btn ${tab==='mem'?'btn-primary':''}" id="t42m">2. Alias vs Copy Heap</button>
+                <button class="btn ${tab==='def'?'btn-primary':''}" id="t42d">3. Mutable Default Trap</button>
+              </div>
+              ${tab === 'slice' ? `
+                <div class="inner-box"><canvas id="c42"></canvas></div>
+                <div class="grid-3 inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div>
+                    <div class="flex-between"><span>start</span><strong style="color:var(--cyan)">${sStart}</strong></div>
+                    <input id="slStart" type="range" min="0" max="23" value="${sStart}" />
+                  </div>
+                  <div>
+                    <div class="flex-between"><span>stop (excl)</span><strong style="color:var(--rose)">${sStop}</strong></div>
+                    <input id="slStop" type="range" min="-1" max="24" value="${sStop}" />
+                  </div>
+                  <div>
+                    <div class="flex-between"><span>step</span><strong style="color:var(--amber)">${sStep}</strong></div>
+                    <input id="slStep" type="range" min="-4" max="4" value="${sStep}" />
+                  </div>
+                </div>
+                <div class="flex-row">
+                  <button class="btn btn-mono" id="pRev">temps[::-1] (Reverse)</button>
+                  <button class="btn btn-mono" id="p4th">temps[::4] (Every 4th)</button>
+                  <button class="btn btn-mono" id="pMid">temps[11:14] (Midday)</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;color:var(--emerald)">
+                  temps[${sStart}:${sStop}:${sStep}] → [${extracted.join(', ')}] (${extracted.length} items)
+                </div>
+              ` : tab === 'mem' ? `
+                <div class="flex-row">
+                  <button class="btn btn-mono ${memMode==='alias'?'btn-rose':''}" id="mAl">alias = original</button>
+                  <button class="btn btn-mono ${memMode==='copy'?'btn-emerald':''}" id="mCp">copy = original[:]</button>
+                  <button class="btn btn-mono ${memMode==='plus'?'btn-cyan':''}" id="mPl">a = a + [4]</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12.5px;display:flex;flex-direction:column;gap:14px">
+                  ${memMode === 'alias' ? `
+                    <div style="color:var(--rose);font-weight:700">Two names → ONE shared list in memory!</div>
+                    <div class="flex-row" style="justify-content:center;gap:24px">
+                      <div class="stack" style="gap:8px"><span class="badge badge-cyan">original ──┐</span><span class="badge badge-amber">alias ─────┘</span></div>
+                      <div style="padding:12px 16px;border-radius:10px;border:2px solid var(--rose);background:rgba(244,63,94,0.12)">[ <strong style="color:var(--rose)">999.0</strong>, 2.0, 3.0, 4.0 ]</div>
+                    </div>
+                    <div style="color:var(--muted);text-align:center">Setting <code>alias[0] = 999.0</code> changes <code>original[0]</code> too!</div>
+                  ` : memMode === 'copy' ? `
+                    <div style="color:var(--emerald);font-weight:700">Slicing [:] creates a brand new independent list!</div>
+                    <div class="grid-2">
+                      <div class="inner-box" style="border-color:var(--cyan)"><div style="color:var(--cyan)">original</div><div>[ 1.0, 2.0, 3.0, 4.0 ]</div></div>
+                      <div class="inner-box" style="border-color:var(--emerald)"><div style="color:var(--emerald)">copy = original[:]</div><div>[ <strong style="color:var(--emerald)">999.0</strong>, 2.0, 3.0, 4.0 ]</div></div>
+                    </div>
+                  ` : `
+                    <div style="color:var(--cyan);font-weight:700">a = a + [4] builds a NEW list and rebinds a; b keeps the old list!</div>
+                    <div class="grid-2">
+                      <div class="inner-box" style="border-color:var(--cyan)"><div style="color:var(--cyan)">a (new list)</div><div>[ 1, 2, 3, 4 ]</div></div>
+                      <div class="inner-box" style="border-color:var(--amber)"><div style="color:var(--amber)">b (old list)</div><div>[ 1, 2, 3 ]</div></div>
+                    </div>
+                  `}
+                </div>
+              ` : `
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="bCallDef">Call Both Functions</button>
+                  <button class="btn" id="bRstDef">Reset</button>
+                </div>
+                <div class="grid-2" style="font-family:var(--mono);font-size:12px">
+                  <div class="inner-box" style="border-color:rgba(244,63,94,0.45)">
+                    <div style="color:var(--rose);font-weight:700;margin-bottom:6px">BAD: history=[]</div>
+                    <div>Calls: ${badCalls.length}</div>
+                    <div style="color:#fda4af;margin-top:6px">history = [${badCalls.join(', ')}]</div>
+                    <div style="color:var(--rose);margin-top:4px">Returns len: <strong>${badCalls.length}</strong> (grows every call!)</div>
+                  </div>
+                  <div class="inner-box" style="border-color:rgba(16,185,129,0.45)">
+                    <div style="color:var(--emerald);font-weight:700;margin-bottom:6px">GOOD: history=None</div>
+                    <div>Calls: ${goodCalls.length}</div>
+                    <div style="color:#6ee7b7;margin-top:6px">history = [${goodCalls.length ? goodCalls[goodCalls.length-1] : ''}]</div>
+                    <div style="color:var(--emerald);margin-top:4px">Returns len: <strong>${goodCalls.length ? 1 : 0}</strong> (fresh list each time!)</div>
+                  </div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='slice' ? [
+                '# 24-hour soak test temperatures (°C)',
+                `sub = temps[${sStart}:${sStop}:${sStep}]`,
+                '# stop index is EXCLUSIVE',
+                '# negative step walks backward',
+                'rev = temps[::-1]'
+              ] : tab==='mem' ? [
+                'original = [1.0, 2.0, 3.0, 4.0]',
+                'alias = original      # same object!',
+                'copy  = original[:]   # new list!',
+                'a = [1, 2, 3]; b = a',
+                'a = a + [4]           # a rebinds; b stays [1,2,3]'
+              ] : [
+                'def log_bad(val, history=[]):',
+                '    history.append(val)   # shared list!',
+                '    return len(history)',
+                '',
+                'def log_good(val, history=None):',
+                '    if history is None: history = []',
+                '    history.append(val)',
+                '    return len(history)'
+              ], 2)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t42s').onclick = () => { tab = 'slice'; draw(); };
+        document.getElementById('t42m').onclick = () => { tab = 'mem'; draw(); };
+        document.getElementById('t42d').onclick = () => { tab = 'def'; draw(); };
+
+        if (tab === 'slice') {
+          document.getElementById('slStart').oninput = e => { sStart = +e.target.value; draw(); };
+          document.getElementById('slStop').oninput = e => { sStop = +e.target.value; draw(); };
+          document.getElementById('slStep').oninput = e => { let v = +e.target.value; sStep = v === 0 ? 1 : v; draw(); };
+          document.getElementById('pRev').onclick = () => { sStart = 23; sStop = -1; sStep = -1; draw(); };
+          document.getElementById('p4th').onclick = () => { sStart = 0; sStop = 24; sStep = 4; draw(); };
+          document.getElementById('pMid').onclick = () => { sStart = 11; sStop = 14; sStep = 1; draw(); };
+          const canvas = document.getElementById('c42');
+          startRAF(() => {
+            const { ctx, w, h } = setupCanvas(canvas, 195);
+            ctx.clearRect(0, 0, w, h);
+            const set = new Set(idxs);
+            const bw = (w - 30) / temps.length;
+            temps.forEach((v, i) => {
+              const bh = ((v - 20) / 6) * (h - 50);
+              const x = 15 + i * bw;
+              const y = h - 24 - bh;
+              ctx.fillStyle = set.has(i) ? '#38bdf8' : '#1e293b';
+              if (i === sStop) ctx.fillStyle = 'rgba(244,63,94,0.35)';
+              ctx.fillRect(x + 2, y, bw - 4, bh);
+              ctx.fillStyle = set.has(i) ? '#bae6fd' : '#64748b';
+              ctx.font = '9px monospace'; ctx.textAlign = 'center';
+              ctx.fillText(i, x + bw / 2, h - 8);
+            });
+          });
+        } else if (tab === 'mem') {
+          document.getElementById('mAl').onclick = () => { memMode = 'alias'; draw(); };
+          document.getElementById('mCp').onclick = () => { memMode = 'copy'; draw(); };
+          document.getElementById('mPl').onclick = () => { memMode = 'plus'; draw(); };
+        } else {
+          document.getElementById('bCallDef').onclick = () => { const v = 5 + badCalls.length * 2; badCalls.push(v); goodCalls.push(v); draw(); };
+          document.getElementById('bRstDef').onclick = () => { badCalls = []; goodCalls = []; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 4-3: TUPLES
+    // =========================================================================
+    function mount4_3() {
+      const ws = document.getElementById('ws');
+      let tab = 'immut';
+      let tup = [24.95, 25.05];
+      let errShake = false;
+      let unpacked = false;
+      let selRec = [2, 0];
+      const specs = [['S-01', 418.2], ['S-02', 412.0], ['S-03', 421.5]];
+
+      function draw() {
+        clearLoops();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='immut'?'btn-primary':''}" id="t43i">1. Locked Tuple & Comma Test</button>
+                <button class="btn ${tab==='pack'?'btn-primary':''}" id="t43p">2. Packing, Unpacking & Records</button>
+              </div>
+              ${tab === 'immut' ? `
+                <div class="grid-2" style="font-family:var(--mono);font-size:12.5px">
+                  <div class="inner-box" style="border-color:rgba(16,185,129,0.45)">
+                    <div style="color:var(--emerald);font-weight:700;margin-bottom:8px">🔓 Mutable List [ ]</div>
+                    <div>[24.95, 25.05] → editable</div>
+                  </div>
+                  <div class="inner-box ${errShake?'shake':''}" style="border-color:${errShake?'var(--rose)':'rgba(245,158,11,0.5)'}">
+                    <div style="color:var(--amber);font-weight:700;margin-bottom:8px">🔒 Immutable Tuple ( )</div>
+                    <div>tolerance = (${tup[0]}, ${tup[1]})</div>
+                    ${errShake ? '<div style="color:var(--rose);margin-top:6px;font-size:11px">TypeError: \'tuple\' object does not support item assignment!</div>' : ''}
+                  </div>
+                </div>
+                <div class="flex-row">
+                  <button class="btn btn-mono btn-rose" id="bMut">Try tolerance[0] = 24.90</button>
+                  <button class="btn btn-mono btn-emerald" id="bNew">Build New Tuple (24.90, tolerance[1])</button>
+                </div>
+                <div class="inner-box grid-2" style="font-family:var(--mono);font-size:12.5px;text-align:center">
+                  <div><code>(5)</code> → <span class="badge badge-amber">int</span> <span style="color:var(--dim)">(no comma)</span></div>
+                  <div><code>(5,)</code> → <span class="badge badge-cyan">tuple</span> <span style="color:var(--emerald)">(comma makes it!)</span></div>
+                </div>
+              ` : `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12.5px;text-align:center">
+                  <div style="color:var(--muted);margin-bottom:8px">min_max([25.01, 24.97, 25.06, 24.99])</div>
+                  <button class="btn btn-primary" id="bUnp" style="margin-bottom:10px">${unpacked ? 'Re-Pack Tuple' : 'Unpack into low, high'}</button>
+                  <div class="flex-row" style="justify-content:center;gap:14px">
+                    ${unpacked
+                      ? '<span class="badge badge-cyan" style="font-size:13px">low = 24.97</span><span class="badge badge-emerald" style="font-size:13px">high = 25.06</span>'
+                      : '<span class="badge badge-violet" style="font-size:13px">Packed Tuple: (24.97, 25.06)</span>'}
+                  </div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="sec-label">List of Tuples — Click any cell (specimens[r][c])</div>
+                  <div style="display:flex;flex-direction:column;gap:6px">
+                    ${specs.map((row, r) => `
+                      <div class="flex-row">
+                        <span style="color:var(--dim);width:32px">[${r}]</span>
+                        ${row.map((val, c) => `<button class="btn btn-mono ${selRec[0]===r && selRec[1]===c ? 'btn-primary':''}" onclick="pickSpec(${r},${c})">${typeof val==='string'?`"${val}"`:val}</button>`).join('')}
+                      </div>`).join('')}
+                  </div>
+                  <div style="margin-top:10px;color:var(--emerald)">specimens[${selRec[0]}][${selRec[1]}] → <strong>${specs[selRec[0]][selRec[1]]}</strong></div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='immut' ? [
+                'tolerance = (24.95, 25.05)',
+                '# tolerance[0] = 24.90   # TypeError!',
+                'tolerance = (24.90, tolerance[1])  # new tuple',
+                'single = (5,)            # tuple',
+                'not_a_tuple = (5)        # int'
+              ] : [
+                'def min_max(values):',
+                '    return min(values), max(values)',
+                'low, high = min_max([25.01, 24.97, 25.06])',
+                'specimens = [("S-01", 418.2), ("S-02", 412.0),',
+                '             ("S-03", 421.5)]',
+                `print(specimens[${selRec[0]}][${selRec[1]}])`
+              ], errShake ? 2 : 3, errShake ? 2 : -1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t43i').onclick = () => { tab = 'immut'; draw(); };
+        document.getElementById('t43p').onclick = () => { tab = 'pack'; draw(); };
+        if (tab === 'immut') {
+          document.getElementById('bMut').onclick = () => { errShake = true; draw(); };
+          document.getElementById('bNew').onclick = () => { errShake = false; tup = [24.90, 25.05]; draw(); };
+        } else {
+          document.getElementById('bUnp').onclick = () => { unpacked = !unpacked; draw(); };
+          window.pickSpec = (r, c) => { selRec = [r, c]; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 5-1: F-STRINGS WORKSHOP
+    // =========================================================================
+    function mount5_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'work';
+      let val = 3.14159, align = '>', zero = false, sign = '', comma = false, prec = 2, width = 8, type = 'f';
+      let alignedTbl = true;
+
+      function formatVal() {
+        let s = '';
+        const num = Number(val);
+        if (type === 'd') s = Math.trunc(num).toString();
+        else if (type === 'e') s = num.toExponential(prec);
+        else if (type === 'E') s = num.toExponential(prec).toUpperCase();
+        else if (type === '%') s = (num * 100).toFixed(prec) + '%';
+        else s = num.toFixed(prec);
+
+        if (comma && (type === 'f' || type === 'd')) {
+          const parts = s.split('.');
+          parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+          s = parts.join('.');
+        }
+        if (num >= 0 && (sign === '+' || sign === ' ')) s = sign + s;
+
+        const padChar = zero ? '0' : ' ';
+        const padLen = Math.max(0, width - s.length);
+        if (padLen > 0) {
+          if (align === '<') s = s + padChar.repeat(padLen);
+          else if (align === '^') {
+            const left = Math.floor(padLen / 2);
+            s = padChar.repeat(left) + s + padChar.repeat(padLen - left);
+          } else {
+            if (zero && (s.startsWith('+') || s.startsWith('-') || s.startsWith(' '))) {
+              s = s[0] + '0'.repeat(padLen) + s.slice(1);
+            } else {
+              s = padChar.repeat(padLen) + s;
+            }
+          }
+        }
+        const spec = `${align}${sign}${zero ? '0' : ''}${width}${comma ? ',' : ''}${type === 'd' ? '' : '.' + prec}${type}`;
+        return { s, spec };
+      }
+
+      function draw() {
+        clearLoops();
+        const { s, spec } = formatVal();
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='work'?'btn-primary':''}" id="t51w">1. Format Specifier Workshop</button>
+                <button class="btn ${tab==='tbl'?'btn-primary':''}" id="t51t">2. Engineering Table Formatter</button>
+              </div>
+              ${tab === 'work' ? `
+                <div class="inner-box" style="text-align:center">
+                  <div style="font-family:var(--mono);font-size:14px;color:var(--cyan);margin-bottom:10px">f"[{x:${spec}}]"</div>
+                  <div style="display:flex;justify-content:center;flex-wrap:wrap;gap:3px;font-family:var(--mono)">
+                    <span class="badge">[</span>
+                    ${s.split('').map(ch => `<span style="width:24px;height:30px;display:inline-flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid ${ch===' '?'var(--border-hi)':'var(--emerald)'};background:${ch===' '?'rgba(15,23,42,0.8)':'rgba(16,185,129,0.16)'};color:${ch===' '?'var(--dim)':'#fff'};font-weight:700">${ch === ' ' ? '·' : ch}</span>`).join('')}
+                    <span class="badge">]</span>
+                  </div>
+                  <div style="font-size:11px;font-family:var(--mono);color:var(--muted);margin-top:8px">Character length: ${s.length} (dots · represent spaces)</div>
+                </div>
+                <div class="grid-3 inner-box" style="font-family:var(--mono);font-size:11.5px">
+                  <div><label>Value x</label><input id="fVal" type="number" step="any" value="${val}" /></div>
+                  <div><label>Type</label>
+                    <select id="fType">${['f','e','E','d','%'].map(t=>`<option value="${t}" ${type===t?'selected':''}>${t}</option>`).join('')}</select>
+                  </div>
+                  <div><label>Align</label>
+                    <select id="fAlign">${['<','>','^'].map(a=>`<option value="${a}" ${align===a?'selected':''}>${a}</option>`).join('')}</select>
+                  </div>
+                  <div><label>Width (${width})</label><input id="fW" type="range" min="1" max="14" value="${width}" /></div>
+                  <div><label>Precision (.${prec})</label><input id="fP" type="range" min="0" max="5" value="${prec}" /></div>
+                  <div><label>Sign</label>
+                    <select id="fSign"><option value="" ${sign===''?'selected':''}>Default</option><option value="+" ${sign==='+'?'selected':''}>+ (Always)</option><option value=" " ${sign===' '?'selected':''}>Space</option></select>
+                  </div>
+                </div>
+                <div class="flex-row" style="font-family:var(--mono);font-size:12px">
+                  <label class="flex-row" style="cursor:pointer"><input id="fZero" type="checkbox" ${zero?'checked':''}/> Zero-pad (0)</label>
+                  <label class="flex-row" style="cursor:pointer"><input id="fCom" type="checkbox" ${comma?'checked':''}/> Thousands (,)</label>
+                </div>
+              ` : `
+                <div class="flex-between">
+                  <span style="font-size:12px;color:var(--muted)">Acceptance Test Report (spec = 415.0 MPa)</span>
+                  <button class="btn ${alignedTbl?'btn-emerald':'btn-rose'}" id="bTbl">${alignedTbl ? '✓ f-String Formatted' : '✗ Unformatted (Jagged)'}</button>
+                </div>
+                <pre class="inner-box" style="font-family:var(--mono);font-size:12px;overflow-x:auto;color:${alignedTbl?'#6ee7b7':'#fda4af'}">${alignedTbl ?
+`ID         UTS (MPa)    Result      Margin
+------------------------------------------
+S-001          418.2      PASS       +3.20
+S-002          412.0      FAIL       -3.00
+S-003          421.5      PASS       +6.50
+S-004          410.8      FAIL       -4.20` :
+`ID UTS Result Margin
+S-001 418.2 PASS 3.2
+S-002 412.0 FAIL -3.0
+S-003 421.5 PASS 6.5
+S-004 410.8 FAIL -4.2`}</pre>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='work' ? [
+                `x = ${val}`,
+                `print(f"[{x:${spec}}]")`,
+                '# Order: [align][sign][0][width][,][.prec][type]',
+                '# < left, > right, ^ center'
+              ] : [
+                'print(f"{\'ID\':<8}{\'UTS (MPa)\':>12}{\'Result\':>10}{\'Margin\':>12}")',
+                'print("-" * 42)',
+                'for sid, uts, res in specimens:',
+                '    margin = uts - 415.0',
+                '    print(f"{sid:<8}{uts:>12.1f}{res:>10}{margin:>+12.2f}")'
+              ], 2)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t51w').onclick = () => { tab = 'work'; draw(); };
+        document.getElementById('t51t').onclick = () => { tab = 'tbl'; draw(); };
+        if (tab === 'work') {
+          document.getElementById('fVal').onchange = e => { val = parseFloat(e.target.value) || 0; draw(); };
+          document.getElementById('fType').onchange = e => { type = e.target.value; draw(); };
+          document.getElementById('fAlign').onchange = e => { align = e.target.value; draw(); };
+          document.getElementById('fW').oninput = e => { width = +e.target.value; draw(); };
+          document.getElementById('fP').oninput = e => { prec = +e.target.value; draw(); };
+          document.getElementById('fSign').onchange = e => { sign = e.target.value; draw(); };
+          document.getElementById('fZero').onchange = e => { zero = e.target.checked; draw(); };
+          document.getElementById('fCom').onchange = e => { comma = e.target.checked; draw(); };
+        } else {
+          document.getElementById('bTbl').onclick = () => { alignedTbl = !alignedTbl; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 5-2: DATETIME BASICS
+    // =========================================================================
+    function mount5_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'delta';
+      let d1 = '2026-09-14T08:30:00', d2 = '2026-09-16T09:00:00';
+      let logIdx = 1;
+      const logs = [
+        ['2026-09-14 08:15:42', 0.018, '--'],
+        ['2026-09-14 09:30:12', 0.021, '74.5'],
+        ['2026-09-14 11:48:55', 0.024, '138.7'],
+        ['2026-09-14 14:02:09', 0.019, '133.2'],
+        ['2026-09-14 16:31:50', 0.017, '149.7']
+      ];
+
+      function draw() {
+        clearLoops();
+        const t1 = new Date(d1), t2 = new Date(d2);
+        const totalSec = Math.max(0, Math.round((t2 - t1) / 1000));
+        const days = Math.floor(totalSec / 86400);
+        const remSec = totalSec % 86400;
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='delta'?'btn-primary':''}" id="t52d">1. timedelta Breakdown</button>
+                <button class="btn ${tab==='fmt'?'btn-primary':''}" id="t52f">2. strftime Codes</button>
+                <button class="btn ${tab==='log'?'btn-primary':''}" id="t52l">3. Vibration Sensor Log</button>
+              </div>
+              ${tab === 'delta' ? `
+                <div class="grid-2 inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div><label>start</label><input id="dt1" type="text" value="${d1}" /></div>
+                  <div><label>stop</label><input id="dt2" type="text" value="${d2}" /></div>
+                </div>
+                <div class="flex-row">
+                  <button class="btn btn-mono" id="pLeap1">2026-03-01 - 1d (Non-Leap)</button>
+                  <button class="btn btn-mono" id="pLeap2">2028-03-01 - 1d (Leap Year!)</button>
+                </div>
+                <div class="grid-3" style="font-family:var(--mono);font-size:12px;text-align:center">
+                  <div class="inner-box"><div style="color:var(--muted)">.days</div><div style="font-size:18px;font-weight:700;color:var(--cyan)">${days}</div></div>
+                  <div class="inner-box" style="border-color:rgba(244,63,94,0.45)"><div style="color:var(--rose)">.seconds (within day!)</div><div style="font-size:18px;font-weight:700;color:var(--rose)">${remSec}</div></div>
+                  <div class="inner-box" style="border-color:rgba(16,185,129,0.45)"><div style="color:var(--emerald)">.total_seconds() ★</div><div style="font-size:18px;font-weight:700;color:var(--emerald)">${totalSec}</div></div>
+                </div>
+              ` : tab === 'fmt' ? `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--cyan);margin-bottom:8px">moment = datetime(2026, 9, 14, 15, 7, 23)</div>
+                  <div class="grid-2">
+                    <div><span class="badge badge-amber">%Y</span> → 2026 (4-digit year)</div>
+                    <div><span class="badge badge-cyan">%m</span> → 09 (month) vs <span class="badge badge-rose">%M</span> → 07 (min!)</div>
+                    <div><span class="badge badge-emerald">%d</span> → 14 (day)</div>
+                    <div><span class="badge badge-violet">%H / %I %p</span> → 15 / 03 PM</div>
+                    <div><span class="badge">%A</span> → Monday</div>
+                    <div><span class="badge">%B</span> → September</div>
+                  </div>
+                </div>
+              ` : `
+                <div class="flex-between">
+                  <span style="font-size:12px;color:var(--muted)">Stepping through vibration log entries</span>
+                  <button class="btn btn-primary" id="bLogStep">Next Entry (${logIdx}/${logs.length}) →</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="color:var(--cyan);border-bottom:1px solid var(--border);padding-bottom:6px;margin-bottom:6px">time &nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;&nbsp; reading &nbsp; gap (min)</div>
+                  ${logs.slice(0, logIdx).map((r, i) => `<div style="padding:3px 0;color:${i===logIdx-1?'var(--emerald)':'var(--text)'}">${r[0]} &nbsp; ${r[1].toFixed(3)} &nbsp;&nbsp;&nbsp;&nbsp; ${r[2]}</div>`).join('')}
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode([
+                'from datetime import datetime, timedelta',
+                'elapsed = stop - start',
+                'print(elapsed.days)           # days component',
+                'print(elapsed.seconds)        # within-day ONLY!',
+                'print(elapsed.total_seconds())# PREFERRED',
+                't = datetime.strptime(text, "%Y-%m-%d %H:%M:%S")'
+              ], tab==='delta'?5:6)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t52d').onclick = () => { tab = 'delta'; draw(); };
+        document.getElementById('t52f').onclick = () => { tab = 'fmt'; draw(); };
+        document.getElementById('t52l').onclick = () => { tab = 'log'; draw(); };
+        if (tab === 'delta') {
+          document.getElementById('dt1').onchange = e => { d1 = e.target.value; draw(); };
+          document.getElementById('dt2').onchange = e => { d2 = e.target.value; draw(); };
+          document.getElementById('pLeap1').onclick = () => { d1 = '2026-02-28T00:00:00'; d2 = '2026-03-01T00:00:00'; draw(); };
+          document.getElementById('pLeap2').onclick = () => { d1 = '2028-02-29T00:00:00'; d2 = '2028-03-01T00:00:00'; draw(); };
+        } else if (tab === 'log') {
+          document.getElementById('bLogStep').onclick = () => { logIdx = logIdx >= logs.length ? 1 : logIdx + 1; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 5-3: 2D LISTS & ALIASING TRAP
+    // =========================================================================
+    function mount5_3() {
+      const ws = document.getElementById('ws');
+      let tab = 'map';
+      const temps = [
+        [12.1, 18.4, 16.2, 10.5],
+        [13.0, 19.7, 17.4, 11.8],
+        [14.2, 21.3, 18.9, 13.2]
+      ];
+      const floors = ['Ground', '2nd Fl', 'Roof'];
+      const times = ['6am', 'Noon', '6pm', 'Mid'];
+      let sel = [2, 1];
+      let badRow = [0, 0, 0];
+      let goodGrid = [[0,0,0],[0,0,0],[0,0,0]];
+
+      function heatColor(v) {
+        const t = Math.min(1, Math.max(0, (v - 10) / 12));
+        return `rgba(${Math.round(56 + t * 188)}, ${Math.round(189 - t * 126)}, ${Math.round(248 - t * 154)}, 0.32)`;
+      }
+
+      function draw() {
+        clearLoops();
+        const colVals = [temps[0][sel[1]], temps[1][sel[1]], temps[2][sel[1]]];
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='map'?'btn-primary':''}" id="t53m">1. 3×4 Building Thermal Map</button>
+                <button class="btn ${tab==='trap'?'btn-primary':''}" id="t53t">2. [[0]*3]*3 Aliasing Trap</button>
+              </div>
+              ${tab === 'map' ? `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div style="display:grid;grid-template-columns:72px repeat(4,1fr);gap:6px;align-items:center;text-align:center">
+                    <div></div>${times.map((t,c)=>`<div style="color:${sel[1]===c?'var(--amber)':'var(--muted)'}">[${c}] ${t}</div>`).join('')}
+                    ${temps.map((row,r)=>`
+                      <div style="text-align:left;color:${sel[0]===r?'var(--cyan)':'var(--muted)'}">[${r}] ${floors[r]}</div>
+                      ${row.map((v,c)=>`
+                        <button onclick="pick2d(${r},${c})" style="padding:10px 4px;border-radius:8px;cursor:pointer;font-family:var(--mono);font-weight:700;color:#fff;background:${heatColor(v)};border:2px solid ${sel[0]===r&&sel[1]===c?'#fff':(sel[0]===r?'var(--cyan)':'transparent')}">${v.toFixed(1)}°</button>
+                      `).join('')}
+                    `).join('')}
+                  </div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;display:flex;flex-direction:column;gap:5px">
+                  <div>Selected: <strong style="color:#fff">temps[${sel[0]}][${sel[1]}]</strong> = <strong style="color:var(--emerald)">${temps[sel[0]][sel[1]]} °C</strong></div>
+                  <div>Whole Row: <span style="color:var(--cyan)">temps[${sel[0]}]</span> = [${temps[sel[0]].join(', ')}]</div>
+                  <div>Column ${sel[1]}: <span style="color:var(--amber)">[temps[0][${sel[1]}], temps[1][${sel[1]}], temps[2][${sel[1]}]]</span> = [${colVals.join(', ')}]</div>
+                </div>
+              ` : `
+                <div class="grid-2" style="font-family:var(--mono);font-size:12px">
+                  <div class="inner-box" style="border-color:rgba(244,63,94,0.45)">
+                    <div style="color:var(--rose);font-weight:700;margin-bottom:8px">TRAP: bad = [[0]*3]*3</div>
+                    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Click any cell — ALL 3 rows mutate!</div>
+                    ${[0,1,2].map(r => `<div class="flex-row" style="margin-bottom:5px">${badRow.map((v,c)=>`<button class="btn btn-mono ${v?'btn-rose':''}" onclick="hitBad(${c})">${v}</button>`).join('')}</div>`).join('')}
+                  </div>
+                  <div class="inner-box" style="border-color:rgba(16,185,129,0.45)">
+                    <div style="color:var(--emerald);font-weight:700;margin-bottom:8px">SAFE: [[0]*3, [0]*3, [0]*3]</div>
+                    <div style="font-size:11px;color:var(--muted);margin-bottom:8px">Click any cell — only that cell changes!</div>
+                    ${goodGrid.map((row,r) => `<div class="flex-row" style="margin-bottom:5px">${row.map((v,c)=>`<button class="btn btn-mono ${v?'btn-emerald':''}" onclick="hitGood(${r},${c})">${v}</button>`).join('')}</div>`).join('')}
+                  </div>
+                </div>
+                <button class="btn" id="bRst2d">Reset Grids</button>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='map' ? [
+                'temps = [',
+                '    [12.1, 18.4, 16.2, 10.5],  # row 0',
+                '    [13.0, 19.7, 17.4, 11.8],  # row 1',
+                '    [14.2, 21.3, 18.9, 13.2],  # row 2',
+                ']',
+                `val = temps[${sel[0]}][${sel[1]}]   # ${temps[sel[0]][sel[1]]}`
+              ] : [
+                '# TRAP: copies ONE row reference 3 times',
+                'bad = [[0] * 3] * 3',
+                'bad[0][0] = 1   # ALL rows become [1, 0, 0]!',
+                '',
+                '# SAFE: separate inner lists',
+                'good = [[0] * 3, [0] * 3, [0] * 3]'
+              ], 6)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t53m').onclick = () => { tab = 'map'; draw(); };
+        document.getElementById('t53t').onclick = () => { tab = 'trap'; draw(); };
+        window.pick2d = (r, c) => { sel = [r, c]; draw(); };
+        window.hitBad = (c) => { badRow[c] = badRow[c] ? 0 : 1; draw(); };
+        window.hitGood = (r, c) => { goodGrid[r][c] = goodGrid[r][c] ? 0 : 1; draw(); };
+        const rst = document.getElementById('bRst2d');
+        if (rst) rst.onclick = () => { badRow = [0,0,0]; goodGrid = [[0,0,0],[0,0,0],[0,0,0]]; draw(); };
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 6-1: FOR LOOPS & RANGE()
+    // =========================================================================
+    function mount6_1() {
+      const ws = document.getElementById('ws');
+      let tab = 'stress';
+      const forces = [1200, 1800, 2400, 3000, 3600];
+      let idx = 0, playing = false;
+      let rA = 0, rB = 10, rS = 2;
+      let ctrlMode = 'break'; // break | continue | else_ok | else_brk
+
+      function draw() {
+        clearLoops();
+        const F = forces[idx];
+        const sigmaMPa = (F / 50e-6) / 1e6;
+
+        // Compute range values
+        const rVals = [];
+        if (rS > 0) { for (let i = rA; i < rB && rVals.length < 15; i += rS) rVals.push(i); }
+        else if (rS < 0) { for (let i = rA; i > rB && rVals.length < 15; i += rS) rVals.push(i); }
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='stress'?'btn-primary':''}" id="t61s">1. Axial Stress Stepper</button>
+                <button class="btn ${tab==='range'?'btn-primary':''}" id="t61r">2. range() Hopper</button>
+                <button class="btn ${tab==='tools'?'btn-primary':''}" id="t61t">3. enumerate, zip & break/else</button>
+              </div>
+              ${tab === 'stress' ? `
+                <div class="flex-row">
+                  <button class="btn btn-primary" id="b61Play">${playing ? 'Pause' : 'Play'}</button>
+                  <button class="btn" id="b61Step">Step →</button>
+                  <button class="btn" id="b61Rst">Reset</button>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div class="flex-row" style="margin-bottom:14px">
+                    ${forces.map((v, i) => `<span class="badge ${i===idx?'badge-cyan':''}" style="${i===idx?'transform:scale(1.1);border-width:2px':''}">F=${v}N</span>`).join('')}
+                  </div>
+                  <div style="margin-bottom:6px">Current: <strong>F = ${F} N</strong> → <strong>σ = ${sigmaMPa.toFixed(1)} MPa</strong></div>
+                  <div style="height:18px;background:#1e293b;border-radius:8px;overflow:hidden">
+                    <div style="height:100%;width:${(sigmaMPa/80)*100}%;background:linear-gradient(90deg,var(--cyan),var(--amber));transition:width 0.3s"></div>
+                  </div>
+                </div>
+              ` : tab === 'range' ? `
+                <div class="grid-3 inner-box" style="font-family:var(--mono);font-size:12px">
+                  <div><label>start (${rA})</label><input id="rgA" type="range" min="-5" max="12" value="${rA}" /></div>
+                  <div><label>stop excl (${rB})</label><input id="rgB" type="range" min="-5" max="15" value="${rB}" /></div>
+                  <div><label>step (${rS})</label><input id="rgS" type="range" min="-3" max="4" value="${rS}" /></div>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:12.5px">
+                  <div style="color:var(--cyan);margin-bottom:8px">list(range(${rA}, ${rB}, ${rS})) → ${rVals.length} values</div>
+                  <div class="flex-row">${rVals.length ? rVals.map(v => `<span class="badge badge-emerald">${v}</span>`).join('') : '<span style="color:var(--rose)">[] (empty)</span>'}</div>
+                </div>
+              ` : `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12px;display:flex;flex-direction:column;gap:10px">
+                  <div><span class="badge badge-cyan">enumerate(["OK","CRACK","WEAR"])</span> → (0,"OK"), (1,"CRACK"), (2,"WEAR")</div>
+                  <div><span class="badge badge-amber">zip([1,2,3], [10,20])</span> → (1,10), (2,20) <span style="color:var(--rose)">(stops at shorter!)</span></div>
+                  <div class="flex-row" style="margin-top:4px">
+                    <button class="btn btn-mono ${ctrlMode==='break'?'btn-rose':''}" id="cBrk">break at 3</button>
+                    <button class="btn btn-mono ${ctrlMode==='continue'?'btn-amber':''}" id="cCon">continue at 3</button>
+                    <button class="btn btn-mono ${ctrlMode==='else_ok'?'btn-emerald':''}" id="cEok">for..else (no break)</button>
+                    <button class="btn btn-mono ${ctrlMode==='else_brk'?'btn-violet':''}" id="cEbr">for..else (with break)</button>
+                  </div>
+                  <div style="padding:8px;border-radius:8px;background:#020617;color:var(--emerald)">
+                    Output: ${ctrlMode==='break'?'0 1 2 (stopped!)':ctrlMode==='continue'?'0 1 2 4 (skipped 3)':ctrlMode==='else_ok'?'0 1 2 3 ! (else RAN!)':'0 1 (break skipped else!)'}
+                  </div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode(tab==='stress' ? [
+                'forces = [1200, 1800, 2400, 3000, 3600]',
+                'area   = 50.0e-6   # m^2',
+                'for F in forces:',
+                '    sigma = F / area',
+                '    print(f"F={F} N -> {sigma/1e6:.1f} MPa")'
+              ] : [
+                `for i in range(${rA}, ${rB}, ${rS}):`,
+                '    print(i, end=" ")',
+                '# enumerate(lst) -> (index, value)',
+                '# zip(a, b)      -> stops at shorter list'
+              ], tab==='stress'?4:1)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t61s').onclick = () => { tab = 'stress'; playing = false; draw(); };
+        document.getElementById('t61r').onclick = () => { tab = 'range'; playing = false; draw(); };
+        document.getElementById('t61t').onclick = () => { tab = 'tools'; playing = false; draw(); };
+
+        if (tab === 'stress') {
+          document.getElementById('b61Step').onclick = () => { idx = (idx + 1) % forces.length; draw(); };
+          document.getElementById('b61Rst').onclick = () => { playing = false; idx = 0; draw(); };
+          document.getElementById('b61Play').onclick = () => { playing = !playing; draw(); };
+          if (playing) {
+            appState.timers.push(setInterval(() => { idx = (idx + 1) % forces.length; draw(); }, 900));
+          }
+        } else if (tab === 'range') {
+          document.getElementById('rgA').oninput = e => { rA = +e.target.value; draw(); };
+          document.getElementById('rgB').oninput = e => { rB = +e.target.value; draw(); };
+          document.getElementById('rgS').oninput = e => { let v = +e.target.value; rS = v === 0 ? 1 : v; draw(); };
+        } else {
+          document.getElementById('cBrk').onclick = () => { ctrlMode = 'break'; draw(); };
+          document.getElementById('cCon').onclick = () => { ctrlMode = 'continue'; draw(); };
+          document.getElementById('cEok').onclick = () => { ctrlMode = 'else_ok'; draw(); };
+          document.getElementById('cEbr').onclick = () => { ctrlMode = 'else_brk'; draw(); };
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 6-2: NESTED LOOPS (HOOP STRESS SWEEP & TRIANGULAR LOOP)
+    // =========================================================================
+    function mount6_2() {
+      const ws = document.getElementById('ws');
+      let tab = 'sweep';
+      const Ds = [50, 75, 100, 150];
+      const ts = [2.0, 3.0, 4.0, 5.0, 6.0];
+      let searchMode = false;
+      let step = 0, playing = false;
+
+      function buildSteps() {
+        const list = [];
+        for (let r = 0; r < Ds.length; r++) {
+          for (let c = 0; c < ts.length; c++) {
+            const sig = 2.5 * Ds[r] / (2 * ts[c]);
+            const ok = sig <= 50.0;
+            list.push({ r, c, sig, ok, broke: searchMode && ok });
+            if (searchMode && ok) break;
+          }
+        }
+        return list;
+      }
+
+      function draw() {
+        clearLoops();
+        const seq = buildSteps();
+        if (step >= seq.length) step = seq.length - 1;
+        const visited = seq.slice(0, step + 1);
+        const cur = seq[step];
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${tab==='sweep'?'btn-primary':''}" id="t62s">1. Hoop Stress Sweep (D × t)</button>
+                <button class="btn ${tab==='tri'?'btn-primary':''}" id="t62t">2. Triangular Loop (range(i))</button>
+              </div>
+              ${tab === 'sweep' ? `
+                <div class="flex-between">
+                  <div class="flex-row">
+                    <button class="btn btn-primary" id="b62Play">${playing ? 'Pause' : 'Play'}</button>
+                    <button class="btn" id="b62Step">Step →</button>
+                    <button class="btn" id="b62Rst">Reset</button>
+                  </div>
+                  <label class="flex-row" style="font-size:12px;font-family:var(--mono);cursor:pointer">
+                    <input id="chk62Brk" type="checkbox" ${searchMode?'checked':''}/> Search Mode (break on 1st OK)
+                  </label>
+                </div>
+                <div class="inner-box" style="font-family:var(--mono);font-size:11.5px;overflow-x:auto">
+                  <div style="display:grid;grid-template-columns:68px repeat(5,1fr);gap:5px;text-align:center;align-items:center">
+                    <div style="color:var(--muted)">D \\ t</div>${ts.map(t=>`<div style="color:var(--amber)">${t.toFixed(1)}mm</div>`).join('')}
+                    ${Ds.map((D, r) => `
+                      <div style="color:var(--cyan);font-weight:700">${D}mm</div>
+                      ${ts.map((t, c) => {
+                        const hit = visited.find(v => v.r === r && v.c === c);
+                        const isCur = cur && cur.r === r && cur.c === c;
+                        let bg = '#0f172a', brd = 'var(--border)', txt = '·';
+                        if (hit) {
+                          bg = hit.ok ? 'rgba(16,185,129,0.22)' : 'rgba(244,63,94,0.2)';
+                          brd = isCur ? '#fff' : (hit.ok ? 'var(--emerald)' : 'var(--rose)');
+                          txt = hit.sig.toFixed(1) + (hit.broke ? ' ⏎' : '');
+                        }
+                        return `<div style="padding:8px 2px;border-radius:7px;background:${bg};border:1.5px solid ${brd};color:${hit?'#fff':'var(--dim)'}">${txt}</div>`;
+                      }).join('')}
+                    `).join('')}
+                  </div>
+                </div>
+                <div style="font-family:var(--mono);font-size:12px;color:var(--muted)">
+                  Inner passes executed: <strong style="color:var(--cyan)">${step + 1} / ${seq.length}</strong>
+                  ${cur.broke ? ' <span style="color:var(--amber)">→ break! Exiting inner loop only.</span>' : ''}
+                </div>
+              ` : `
+                <div class="inner-box" style="font-family:var(--mono);font-size:12.5px">
+                  <div style="color:var(--cyan);margin-bottom:8px">for i in range(5): for j in range(i): count += 1</div>
+                  ${[0,1,2,3,4].map(i => `<div style="margin-bottom:5px"><span style="color:var(--muted)">i=${i}:</span> ${i===0?'<span style="color:var(--dim)">(0 passes)</span>':Array.from({length:i},(_,j)=>`<span class="badge badge-emerald">(${i},${j})</span>`).join(' ')}</div>`).join('')}
+                  <div style="margin-top:10px;color:var(--amber);font-weight:700">Total = 0 + 1 + 2 + 3 + 4 = 10 passes</div>
+                </div>
+              `}
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode([
+                'for D in [50, 75, 100, 150]:',
+                '    for t in [2.0, 3.0, 4.0, 5.0, 6.0]:',
+                '        sigma = 2.5 * D / (2 * t)',
+                '        if sigma <= 50.0:',
+                searchMode ? '            break   # exits INNER loop only' : '            status = "OK"'
+              ], cur.broke ? 5 : 3)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('t62s').onclick = () => { tab = 'sweep'; playing = false; draw(); };
+        document.getElementById('t62t').onclick = () => { tab = 'tri'; playing = false; draw(); };
+        if (tab === 'sweep') {
+          document.getElementById('chk62Brk').onchange = e => { searchMode = e.target.checked; step = 0; playing = false; draw(); };
+          document.getElementById('b62Step').onclick = () => { step = (step + 1) % seq.length; draw(); };
+          document.getElementById('b62Rst').onclick = () => { playing = false; step = 0; draw(); };
+          document.getElementById('b62Play').onclick = () => { playing = !playing; draw(); };
+          if (playing) {
+            appState.timers.push(setInterval(() => { step = (step + 1) % seq.length; draw(); }, 450));
+          }
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 6-3: LIST COMPREHENSIONS PIPELINE
+    // =========================================================================
+    function mount6_3() {
+      const ws = document.getElementById('ws');
+      let mode = 'filter'; // filter | both | cond | gen
+      let prog = 0;
+
+      const configs = {
+        filter: {
+          title: '[x for x in raw if 0 <= x <= 5000]',
+          src: [125, -1, 142, 9999, 134],
+          pass: x => x >= 0 && x <= 5000,
+          tx: x => x,
+          outLabel: 'Valid Readings'
+        },
+        both: {
+          title: '[t * 25.4 for t in thick if t >= 0.2]',
+          src: [0.109, 0.179, 0.218, 0.300, 0.432],
+          pass: x => x >= 0.2,
+          tx: x => +(x * 25.4).toFixed(1),
+          outLabel: 'HP Pipes (mm)'
+        },
+        cond: {
+          title: '[x if x <= 100 else 100 for x in xs]',
+          src: [50, 150, 80, 120, 95],
+          pass: () => true,
+          tx: x => x <= 100 ? x : 100,
+          outLabel: 'Clamped List'
+        },
+        gen: {
+          title: 'sum(1 for r in raw if 0 <= r <= 5000)',
+          src: [125, -1, 142, 9999, 134],
+          pass: x => x >= 0 && x <= 5000,
+          tx: () => 1,
+          outLabel: 'Streaming Sum'
+        }
+      };
+
+      function draw() {
+        clearLoops();
+        const cfg = configs[mode];
+        const out = [];
+        cfg.src.forEach(x => { if (cfg.pass(x)) out.push(cfg.tx(x)); });
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                <button class="btn ${mode==='filter'?'btn-primary':''}" id="m63f">1. Filter</button>
+                <button class="btn ${mode==='both'?'btn-primary':''}" id="m63b">2. Filter + Transform</button>
+                <button class="btn ${mode==='cond'?'btn-primary':''}" id="m63c">3. Front if/else</button>
+                <button class="btn ${mode==='gen'?'btn-primary':''}" id="m63g">4. Generator sum()</button>
+              </div>
+              <div class="inner-box"><canvas id="c63"></canvas></div>
+              <div class="inner-box" style="font-family:var(--mono);font-size:12px">
+                <div style="color:var(--cyan)">${cfg.title}</div>
+                <div style="color:var(--emerald);margin-top:6px">${cfg.outLabel}: <strong>${mode==='gen' ? out.reduce((a,b)=>a+b,0) : '[' + out.join(', ') + ']'}</strong></div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="sec-label">Pipeline Order</div>
+              <div class="code-box">${renderCode([
+                '# 1. Pull item from source',
+                '# 2. Check trailing if (Filter Gate)',
+                '# 3. Apply front expression (Transform)',
+                '# 4. Collect into output list',
+                cfg.title
+              ], 5)}</div>
+            </div>
+          </div>`;
+
+        document.getElementById('m63f').onclick = () => { mode = 'filter'; prog = 0; draw(); };
+        document.getElementById('m63b').onclick = () => { mode = 'both'; prog = 0; draw(); };
+        document.getElementById('m63c').onclick = () => { mode = 'cond'; prog = 0; draw(); };
+        document.getElementById('m63g').onclick = () => { mode = 'gen'; prog = 0; draw(); };
+
+        const canvas = document.getElementById('c63');
+        startRAF(() => {
+          const { ctx, w, h } = setupCanvas(canvas, 190);
+          ctx.clearRect(0, 0, w, h);
+          prog = (prog + 0.008) % cfg.src.length;
+          const curI = Math.floor(prog);
+          const frac = prog - curI;
+          const val = cfg.src[curI];
+          const ok = cfg.pass(val);
+
+          // Conveyor track
+          ctx.strokeStyle = '#334155'; ctx.lineWidth = 6;
+          ctx.beginPath(); ctx.moveTo(24, 110); ctx.lineTo(w - 24, 110); ctx.stroke();
+
+          // Filter Gate
+          const gx = w * 0.36;
+          ctx.fillStyle = 'rgba(245,158,11,0.15)'; ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 2;
+          ctx.fillRect(gx - 38, 45, 76, 85); ctx.strokeRect(gx - 38, 45, 76, 85);
+          ctx.fillStyle = '#fcd34d'; ctx.font = '700 10px monospace'; ctx.textAlign = 'center';
+          ctx.fillText('1. FILTER', gx, 62);
+
+          // Transform Box
+          const tx = w * 0.70;
+          ctx.fillStyle = 'rgba(56,189,248,0.15)'; ctx.strokeStyle = '#38bdf8';
+          ctx.fillRect(tx - 42, 45, 84, 85); ctx.strokeRect(tx - 42, 45, 84, 85);
+          ctx.fillStyle = '#7dd3fc';
+          ctx.fillText('2. TRANSFORM', tx, 62);
+
+          // Moving item
+          let ix = 30 + frac * (w - 60);
+          let iy = 100;
+          let label = String(val);
+          let col = '#38bdf8';
+          if (frac > 0.36 && !ok) {
+            iy = 100 + (frac - 0.36) * 140;
+            col = '#f43f5e';
+            label = val + ' ✗';
+          } else if (frac > 0.70 && ok) {
+            col = '#10b981';
+            label = String(cfg.tx(val));
+          }
+          ctx.fillStyle = col;
+          ctx.beginPath(); ctx.roundRect(ix - 28, iy - 14, 56, 28, 7); ctx.fill();
+          ctx.fillStyle = '#0b1120'; ctx.font = '700 11px monospace';
+          ctx.fillText(label, ix, iy + 4);
+        });
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // 6-4: LOOPING OVER 2D LISTS
+    // =========================================================================
+    function mount6_4() {
+      const ws = document.getElementById('ws');
+      const grid = [
+        [125, 138, 142, 130],
+        [134, 141, 147, 136],
+        [129, 144, 149, 138]
+      ];
+      let mode = 'scan'; // scan | rowmean | colmean | diag | flat | trans
+      let step = 0, playing = false;
+
+      function getCoords() {
+        const pts = [];
+        if (mode === 'scan' || mode === 'rowmean' || mode === 'flat') {
+          for (let r = 0; r < 3; r++) for (let c = 0; c < 4; c++) pts.push([r, c]);
+        } else if (mode === 'colmean' || mode === 'trans') {
+          for (let c = 0; c < 4; c++) for (let r = 0; r < 3; r++) pts.push([r, c]);
+        } else if (mode === 'diag') {
+          for (let i = 0; i < 3; i++) pts.push([i, i]);
+        }
+        return pts;
+      }
+
+      function draw() {
+        clearLoops();
+        const coords = getCoords();
+        if (step >= coords.length) step = coords.length - 1;
+        const [ar, ac] = coords[step];
+
+        const codeMap = {
+          scan: ['for row in strains:', '    for v in row:', '        print(v)'],
+          rowmean: ['for i, row in enumerate(strains):', '    mean = sum(row) / len(row)'],
+          colmean: ['for c in range(len(strains[0])):', '    col = [row[c] for row in strains]', '    mean = sum(col) / len(col)'],
+          diag: ['total = 0', 'for i in range(len(strains)):', '    total += strains[i][i]'],
+          flat: ['flat = [x for row in strains for x in row]'],
+          trans: ['T = [[row[i] for row in strains]', '     for i in range(len(strains[0]))]']
+        };
+
+        let outText = '';
+        if (mode === 'rowmean') outText = `Row ${ar} mean = ${(grid[ar].reduce((a,b)=>a+b,0)/4).toFixed(1)}`;
+        else if (mode === 'colmean') outText = `Col ${ac} mean = ${((grid[0][ac]+grid[1][ac]+grid[2][ac])/3).toFixed(1)}`;
+        else if (mode === 'diag') outText = `Diagonal sum so far = ${coords.slice(0,step+1).reduce((s,[r,c])=>s+grid[r][c],0)}`;
+        else if (mode === 'flat') outText = `flat = [${coords.slice(0,step+1).map(([r,c])=>grid[r][c]).join(', ')}]`;
+        else if (mode === 'trans') outText = `Transposed Row ${ac} = [${grid[0][ac]}, ${grid[1][ac]}, ${grid[2][ac]}]`;
+        else outText = `Visiting strains[${ar}][${ac}] = ${grid[ar][ac]} µstrain`;
+
+        ws.innerHTML = `
+          <div class="split-grid">
+            <div class="card stack" style="gap:14px">
+              <div class="flex-row">
+                ${[['scan','Row Scan'],['rowmean','Row Means'],['colmean','Col Means'],['diag','Diagonal'],['flat','Flatten'],['trans','Transpose']].map(([k,lbl]) =>
+                  `<button class="btn ${mode===k?'btn-primary':''}" onclick="set64Mode('${k}')">${lbl}</button>`
+                ).join('')}
+              </div>
+              <div class="flex-row">
+                <button class="btn btn-primary" id="b64Play">${playing ? 'Pause' : 'Play'}</button>
+                <button class="btn" id="b64Step">Step (${step+1}/${coords.length}) →</button>
+                <button class="btn" id="b64Rst">Reset</button>
+              </div>
+              <div class="inner-box" style="font-family:var(--mono);font-size:13px">
+                <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;text-align:center">
+                  ${grid.map((row,r) => row.map((v,c) => {
+                    const active = r === ar && c === ac;
+                    const inPath = coords.slice(0, step + 1).some(([pr,pc]) => pr===r && pc===c);
+                    return `<div style="padding:12px 6px;border-radius:8px;background:${active?'rgba(56,189,248,0.28)':(inPath?'rgba(16,185,129,0.14)':'#0f172a')};border:2px solid ${active?'var(--cyan)':(inPath?'var(--emerald)':'var(--border)')};font-weight:700;color:${active?'#fff':'var(--text)'}">${v}</div>`;
+                  }).join('')).join('')}
+                </div>
+              </div>
+              <div class="inner-box" style="font-family:var(--mono);font-size:12.5px;color:var(--emerald)">${outText}</div>
+            </div>
+            <div class="card">
+              <div class="sec-label">Synchronized Python Code</div>
+              <div class="code-box">${renderCode([
+                ...codeMap[mode],
+                '',
+                '# Safe zero grid (independent rows):',
+                'zeros = [[0] * 3 for _ in range(3)]'
+              ], 2)}</div>
+            </div>
+          </div>`;
+
+        window.set64Mode = (k) => { mode = k; step = 0; playing = false; draw(); };
+        document.getElementById('b64Step').onclick = () => { step = (step + 1) % coords.length; draw(); };
+        document.getElementById('b64Rst').onclick = () => { playing = false; step = 0; draw(); };
+        document.getElementById('b64Play').onclick = () => { playing = !playing; draw(); };
+        if (playing) {
+          appState.timers.push(setInterval(() => { step = (step + 1) % coords.length; draw(); }, 500));
+        }
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // INIT
+    // =========================================================================
+    window.addEventListener('load', () => {
+      renderSidebar();
+      updateProgress();
+      renderModule(MODULES[0]);
+    });
+  </script>
+
+<!-- Back to Course Hub button -->
+<style>
+  .hub-back-btn {
+    position: fixed;
+    top: 12px;
+    right: 16px;
+    z-index: 9999;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 7px 13px;
+    background: rgba(15, 23, 42, 0.92);
+    color: #38bdf8;
+    border: 1px solid rgba(56, 189, 248, 0.45);
+    border-radius: 8px;
+    font-family: system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    font-weight: 600;
+    text-decoration: none;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+    transition: background 0.15s, transform 0.15s;
+  }
+  .hub-back-btn:hover {
+    background: rgba(30, 41, 59, 0.98);
+    color: #7dd3fc;
+    transform: translateY(-1px);
+  }
+</style>
+<a href="index.html" class="hub-back-btn" title="Return to Engineering 10 Course Hub">← Course Hub</a>
+
+</body>
+</html>
